@@ -1,0 +1,31 @@
+.latest-wins, .latest-wins + .game-group { margin-top:17px; }
+.latest-wins .collection-heading h2 { font-size:var(--group-title-size); }
+.lw-window { overflow:hidden; overflow:clip; touch-action:pan-y; }
+.lw-track {
+  position:relative; left:calc(32% + 16px); display:flex; justify-content:flex-end; gap:8px;
+  margin:0; padding:0; list-style:none;
+}
+.lw-card {
+  position:relative; flex:0 0 44%; display:flex; align-items:center;
+  min-width:0; gap:7px; padding:9px 6px; background:var(--surface); border-radius:10px;
+}
+.lw-card img { flex:none; width:52px; height:69px; object-fit:cover; border-radius:5px; }
+.lw-card div { min-width:0; }
+.lw-card div span, .lw-card strong { display:block; white-space:nowrap; }
+.lw-card div span { color:var(--muted); font-size:12px; }
+.lw-card strong {
+  margin-top:2px; color:var(--accent); font-size:clamp(12px,3.4vw,14px);
+  font-weight:700; letter-spacing:-.025em; font-variant-numeric:tabular-nums;
+}
+@media (max-width:350px) {
+  .lw-card { gap:4px; padding:7px 4px; }
+  .lw-card img { width:41px; height:55px; }
+}
+
+.lw-card strong { white-space:normal; }
+
+.lw-cover { position:relative; flex:none; }
+.lw-cover img { display:block; }
+
+.lw-open { position:absolute; z-index:1; inset:0; width:100%; height:100%; border-radius:inherit; }
+.lw-open:focus-visible { outline-offset:-2px; }

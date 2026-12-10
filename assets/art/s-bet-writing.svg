@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="116" viewBox="32 32 500 500" role="img" aria-labelledby="title">
+  <title id="title">S Bet</title>
+  <style>
+    svg { --cycle: 720ms; }
+    .trace { fill: none; stroke: white; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; }
+    @media (prefers-reduced-motion: no-preference) {
+      .trace { animation: var(--stroke) var(--cycle) linear infinite; }
+      .signature { animation: lift-pen var(--cycle) linear infinite; }
+    }
+    @keyframes sweep-s { 0% {stroke-dashoffset: 1.1} 32%,100% {stroke-dashoffset: 0} }
+    @keyframes finish-s { 0%,24% {stroke-dashoffset: 1.35} 41%,100% {stroke-dashoffset: 0} }
+    @keyframes down-b { 0%,37% {stroke-dashoffset: 1.16} 48%,100% {stroke-dashoffset: 0} }
+    @keyframes curve-b { 0%,43% {stroke-dashoffset: 1.12} 61%,100% {stroke-dashoffset: 0} }
+    @keyframes write-e { 0%,58% {stroke-dashoffset: 1.2} 73%,100% {stroke-dashoffset: 0} }
+    @keyframes down-t { 0%,71% {stroke-dashoffset: 1.2} 81%,100% {stroke-dashoffset: 0} }
+    @keyframes cross-t { 0%,79% {stroke-dashoffset: 1.22} 86%,100% {stroke-dashoffset: 0} }
+    @keyframes lift-pen { 0% {opacity: 0} 3%,94% {opacity: 1} 100% {opacity: 0} }
+  </style>
+  <defs>
+    <mask id="s-ink" x="40" y="35" width="490" height="505" maskUnits="userSpaceOnUse">
+      <path class="trace" style="--stroke: sweep-s" pathLength="1" stroke-width="105" d="M414 133Q482 57 409 79C319 93 171 158 183 202 192 236 324 208 374 230 434 255 387 303 313 320 238 341 151 341 127 324L153 291"/>
+      <path class="trace" style="--stroke: finish-s" pathLength="1" stroke-width="85" d="M408 258C404 290 371 311 357 354 342 399 321 469 302 523"/>
+    </mask>
+    <mask id="b-ink" x="40" y="35" width="490" height="505" maskUnits="userSpaceOnUse">
+      <path class="trace" style="--stroke: down-b" pathLength="1" stroke-width="53" d="M133 364Q100 412 75 506"/>
+      <path class="trace" style="--stroke: curve-b" pathLength="1" stroke-width="55" d="M56 388C106 363 193 354 189 393 187 420 141 435 105 431 147 428 185 431 178 458 171 491 107 506 67 503"/>
+    </mask>
+    <mask id="e-ink" x="40" y="35" width="490" height="505" maskUnits="userSpaceOnUse">
+      <path class="trace" style="--stroke: write-e" pathLength="1" stroke-width="51" d="M216 446C251 450 292 432 293 412 292 389 257 400 239 424 217 451 212 480 232 492 253 504 286 484 302 462"/>
+    </mask>
+    <mask id="t-ink" x="40" y="35" width="490" height="505" maskUnits="userSpaceOnUse">
+      <path class="trace" style="--stroke: down-t" pathLength="1" stroke-width="58" d="M455 347C433 392 404 464 413 487 421 508 470 493 495 460"/>
+      <path class="trace" style="--stroke: cross-t" pathLength="1" stroke-width="42" d="M374 414C417 397 461 398 512 384"/>
+    </mask>
+  </defs>
+  <rect x="32" y="32" width="500" height="500" fill="#0F141C"/>
+  <g class="signature">
+  <path fill="#77D8C5" fill-rule="evenodd" mask="url(#s-ink)" d="M475 61C480 66 471 90 453 112 435 135 418 147 397 154 405 141 411 128 418 114 379 114 339 128 295 150 265 165 244 180 255 186 266 192 298 191 328 192 383 191 427 203 442 233 461 266 439 299 417 331 378 384 344 445 306 514 318 465 332 406 334 383 337 358 330 350 305 353 265 357 247 361 211 357 177 355 137 350 104 344L100 339C109 317 133 291 165 277 151 310 175 316 230 309 291 301 364 283 354 266 344 250 286 252 244 249 186 247 142 234 144 205 142 178 161 151 201 122 255 83 354 46 425 50 449 50 468 54 475 61Z"/>
+  <path fill="#F4F7FA" fill-rule="evenodd" mask="url(#b-ink)" d="M61 401Q64 379 70 373C82 360 119 356 146 357 180 357 203 363 208 384 213 403 194 421 170 428 198 434 205 453 197 474 185 506 131 521 72 520 60 520 52 514 53 500 54 478 70 429 88 394L64 405Q60 406 61 401ZM137 384Q130 398 122 418C140 418 161 409 166 398 171 387 159 380 137 384ZM113 445Q105 465 100 482C115 485 143 474 151 462 161 447 141 439 113 445Z"/>
+  <path fill="#F4F7FA" fill-rule="evenodd" mask="url(#e-ink)" d="M244 459C257 459 271 455 284 449 302 440 313 425 311 411 308 390 289 384 270 387 239 390 213 414 203 441 192 468 199 500 222 510 244 520 268 513 285 499 299 488 305 474 307 461 308 457 305 456 302 458 290 467 269 478 255 477 245 477 241 472 244 459ZM247 438C251 425 258 414 269 409 273 407 277 409 277 414 279 424 261 436 247 438Z"/>
+  <path fill="#F4F7FA" fill-rule="evenodd" mask="url(#t-ink)" d="M429 357C434 349 450 349 472 347 476 347 478 347 475 352L463 379 505 375Q508 374 507 378C501 396 496 408 475 412L450 416C442 437 435 462 438 470 442 482 465 476 488 459 492 456 496 455 494 462 488 486 466 508 442 514 409 523 382 511 384 478 386 458 392 439 400 424L377 430Q372 431 373 426C376 404 379 394 391 390L414 385Z"/>
+  </g>
+</svg>

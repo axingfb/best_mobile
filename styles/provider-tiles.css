@@ -1,0 +1,40 @@
+.duel-provider-rail {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.duel-provider-rail::-webkit-scrollbar { display: none; }
+.duel-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(128px, 100%),1fr));
+  gap: 8px;
+}
+.duel-provider-tile {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(31,37,70);
+  overflow: hidden;
+}
+.duel-provider-rail .duel-provider-tile { flex: 0 0 128px; scroll-snap-align: start; }
+.duel-provider-tile img {
+  box-sizing: border-box;
+  width: 78px;
+  height: auto;
+  padding: 8px;
+  opacity: .75;
+}
+.duel-provider-tile:focus-visible { outline-offset: -3px; }
+.duel-provider-tile:focus-visible img { opacity: 1; }
+@media (hover:hover) { .duel-provider-tile:hover img { opacity: 1; } }
+.provider-logo { width: 52px; height: 36px; object-fit: contain; }
+
+.provider-letter-group + .provider-letter-group { margin-top:20px; }
+.provider-letter-group h2 { margin-bottom:8px; font-size:18px; line-height:1.25; }

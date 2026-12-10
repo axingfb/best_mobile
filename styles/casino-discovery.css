@@ -1,0 +1,182 @@
+.casino-page { padding-top: 12px; }
+.casino-page .discovery-tabs {
+  align-items: center;
+  gap: 1px;
+  border: 0;
+  padding: 3px;
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+  background: var(--surface);
+}
+.casino-page .discovery-tabs .category-tab {
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+}
+.casino-page .discovery-tabs .category-tab[aria-pressed=true] {
+  color: var(--accent);
+  background: #2c4547;
+}
+.discovery-tabs .category-tab[aria-pressed=true]::after { display: none; }
+.discovery-tabs .category-tab:focus-visible { outline-offset: -2px; }
+.casino-page .lobby-query { height: 46px; }
+.casino-browse { padding-top: 16px; }
+.casino-browse[inert] { padding: 0; }
+.casino-page .discovery-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.discovery-heading-main { display: flex; align-items: center; min-width: 0; gap: 4px; }
+.casino-page .discovery-heading h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(22px, 6.2vw, 26px);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+  font-weight: 760;
+  overflow-wrap: anywhere;
+}
+.casino-browse .discovery-heading h1 { font-size: var(--group-title-size); }
+.directory-count {
+  display: inline-block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.casino-page .directory-back {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  height: 44px;
+  width: 44px;
+  margin-left: -9px;
+  background: var(--surface);
+  border-radius: 10px;
+  color: var(--text);
+}
+.casino-page .filter-trigger {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 650;
+}
+.casino-page .filter-trigger[data-applied=true] { border-color: var(--accent); color: var(--accent); }
+.catalog-more {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  margin-top: 16px;
+}
+.catalog-more button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 139px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface);
+}
+.catalog-more span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.casino-page .collection-heading { margin-bottom: 4px; }
+.casino-page .game-group + .game-group { margin-top: 17px; }
+.provider-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 35px;
+  height: 35px;
+  border-radius: 8px;
+  background: #2c3944;
+  background: color-mix(in srgb, var(--provider-color) 13%, var(--surface));
+  color: var(--provider-color);
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.1em;
+  padding-right: 2px;
+}
+.casino-page .discovery-empty { min-height: 214px; gap: 10px; }
+.empty-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.casino-page .empty-actions button { min-height: 44px; color: var(--accent); font-size: 13px; font-weight: 650; }
+.casino-page #query-panel { margin-top: 16px; }
+.casino-page .casino-search-scope { gap: 6px; }
+.casino-search-scope button { max-width: 100%; }
+.discovery-filters { display: grid; gap: 20px; }
+.discovery-filters fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.discovery-filters legend { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+.filter-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-option {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.filter-option[aria-pressed=true] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #263c40;
+}
+.filter-favorite { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 650; }
+.filter-favorite[aria-pressed=true] { color: var(--accent); }
+.filter-checkbox {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+.filter-favorite[aria-pressed=true] .filter-checkbox { color: var(--accent-ink); border-color: var(--accent); background: var(--accent); }
+.filter-actions { display: grid; grid-template-columns: 1fr 1.55fr; gap: 8px; }
+.filter-actions button {
+  min-height: 46px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-weight: 680;
+  font-size: 15px;
+}
+.filter-actions .apply-filters { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.filter-actions .apply-filters:disabled { background: var(--control); color: var(--quiet); border-color: transparent; }
+@media (hover: hover) {
+  .casino-page .category-tab:hover, .casino-page .filter-trigger:hover, .catalog-more button:hover,
+  .filter-option:hover { border-color: var(--border-strong); background: var(--control); }
+}
+.casino-directory-page .directory-masthead { display:flex; align-items:center; gap:12px; min-height:48px; margin:4px 0 16px; }
+.casino-directory-page .directory-masthead h1 { font-size:24px; line-height:1.2; letter-spacing:-.035em; overflow-wrap:anywhere; }
+.casino-directory-page .directory-masthead .directory-back { width:44px; height:44px; margin:0; border-radius:8px; }
+.directory-layout { display:grid; grid-template-columns:minmax(0,1fr) 44px; column-gap:8px; }
+.directory-layout .lobby-query { grid-column:1; grid-row:1; height:44px; }
+.directory-layout .filter-trigger { grid-column:2; grid-row:1; padding:0; }
+.provider-index-layout { grid-template-columns:minmax(0,1fr); }
+.directory-layout .directory-list, .directory-layout #query-panel { grid-column:1/-1; margin:36px 0 0; }
+.directory-layout .directory-list[inert] { display:none; }
+.directory-layout .game-grid { gap:12px; }
+.directory-layout + .game-group { margin-top:24px; }

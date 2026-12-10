@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0f141c">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="gaming">
+  <meta name="description" content="Browse the S Bet arcade, look up games and explore a local demo wallet.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:title" content="S Bet Arcade">
+  <meta property="og:description" content="Explore the S Bet game library.">
+  <meta property="og:image" content="assets/banners/double-trouble.webp">
+  <title>S Bet · Home</title>
+  <link rel="icon" href="assets/art/best.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/shell.css">
+  <link rel="stylesheet" href="styles/pages.css">
+  <link rel="stylesheet" href="styles/promos.css">
+  <link rel="stylesheet" href="styles/faq.css">
+  <link rel="stylesheet" href="styles/policies.css">
+  <link rel="stylesheet" href="styles/task-rewards.css">
+  <link rel="stylesheet" href="styles/banner-carousel.css">
+  <link rel="stylesheet" href="styles/account.css">
+  <link rel="stylesheet" href="styles/support.css">
+  <link rel="stylesheet" href="styles/casino-discovery.css">
+  <link rel="stylesheet" href="styles/provider-tiles.css">
+  <link rel="stylesheet" href="styles/casino-activity.css">
+  <link rel="stylesheet" href="styles/game-detail.css">
+  <link rel="stylesheet" href="styles/casino-wins.css">
+  <link rel="stylesheet" href="styles/card-wins.css">
+  <link rel="stylesheet" href="styles/jackpot-banner.css">
+  <script type="module" src="src/loading.js"></script>
+  <script type="module">
+    import('./src/app.js').catch(error => {
+      console.error('S Bet could not start.', error);
+      document.getElementById('brand-loading').hidden = true;
+      document.getElementById('app-base').hidden = true;
+      const recovery = document.getElementById('startup-error');
+      recovery.hidden = false;
+      const retry = recovery.querySelector('button');
+      retry.addEventListener('click', () => location.reload());
+      retry.focus();
+    });
+  </script>
+</head>
+<body>
+  <div id="app">
+    <div id="brand-loading" class="brand-loading" role="status" hidden></div>
+    <section id="startup-error" class="startup-error" role="alert" hidden>
+      <p>S Bet couldn’t load.</p>
+      <button type="button">Try again</button>
+    </section>
+    <div id="app-base" hidden>
+      <a class="skip-link" href="#content">Skip to content</a>
+      <header id="header" class="app-header"></header>
+      <main id="content" tabindex="-1" aria-label="Home"></main>
+      <div id="jackpot-region" aria-live="polite"></div>
+      <button class="casino-sample-launch" data-action="sample-picker" hidden>Samples</button>
+      <nav id="dock" class="dock" aria-label="Main navigation"></nav>
+    </div>
+    <div id="overlay" hidden></div>
+    <div id="claim-toast" aria-hidden="true" hidden>Reward claimed</div>
+    <div id="announce" role="status" aria-live="polite" class="sr-only"></div>
+    <noscript><p>Enable JavaScript to browse the S Bet game library.</p></noscript>
+  </div>
+</body>
+</html>
