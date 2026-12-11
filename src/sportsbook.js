@@ -7,8 +7,6 @@ export function mountSportsbook(main, reset = false) {
   if (!reset && main.querySelector('.sportsbook-frame')) return;
 
   main.innerHTML = `<div class="sportsbook">
-    <div class="sports-slip-bar"><span><small>Football · Match winner</small><strong>Manila vs Cebu</strong></span>
-      <button type="button" class="gd-secondary" data-action="ac-sports-slip">Bet slip</button></div>
     <div class="brand-loading" role="status"></div>
   </div>`;
   const stage = main.firstElementChild;

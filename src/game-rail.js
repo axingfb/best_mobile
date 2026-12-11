@@ -24,13 +24,13 @@ export function gameCard(item, {eager = false, search = false, group = '', previ
   return `<button${id} type="button" data-action="page-game" data-value="${escapeText(item.id)}" class="game-card${search ? ' search-result' : ''}" title="${escapeText(label)}" aria-label="${escapeText(tag ? label + ', ' + tag.text : label)}">${frame}</button>`;
 }
 
-export function gameRail(ctx, {id, title, items, previewOnly = false, eager = false, viewAll = ''}) {
+export function gameRail(ctx, {id, title, items, previewOnly = false, eager = false, viewAll = '', linkTitle = true}) {
   const cards = items.slice(0, gameRailLimit);
   if (!cards.length) return '';
   const railId = escapeText(id);
   const heading = escapeText(title);
   const target = `type="button" data-action="page-collection" data-value="${escapeText(viewAll)}"`;
-  const headingText = viewAll ? `<button id="${railId}-open" ${target} class="shelf-title">${heading}</button>` : heading;
+  const headingText = viewAll && linkTitle ? `<button id="${railId}-open" ${target} class="shelf-title">${heading}</button>` : heading;
   const actions = viewAll ? `<button id="${railId}-all" ${target} class="shelf-all" aria-label="View all ${heading}">View All</button>` : '';
   return `<section class="game-group" aria-labelledby="${railId}-title">
     <div class="collection-heading"><h2 id="${railId}-title">${headingText}</h2>${actions}</div>

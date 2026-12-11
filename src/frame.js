@@ -1,22 +1,26 @@
 import {backButton} from './back-button.js';
 import {openPromotions} from './promo-data.js';
 import {categoryTabs} from './casino-discovery.js';
+import {escapeText} from './html.js';
+import {vipProgress, vipProgressBar} from './vip-page.js';
 
-export const pageNames = {home:'Home',casino:'Casino',sports:'Sports',promos:'Promos',tasks:'Tasks',rewards:'Rewards',faq:'FAQ',terms:'Terms of Use',privacy:'Privacy Policy',responsible:'Responsible Gaming'};
+export const pageNames = {home:'Home',casino:'Casino',sports:'Sports',promos:'Promos',tasks:'Tasks',rewards:'Rewards',vip:'VIP Club',faq:'FAQ',terms:'Terms of Use',privacy:'Privacy Policy',responsible:'Responsible Gaming'};
 export function icon(name, size=20) {
   return `<svg class="ui-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="assets/icons/lucide.svg#${name}"></use></svg>`;
 }
 const brand = '<img class="brand-logo" width="58" height="42" src="assets/art/best.svg" alt="BeSt">';
 export function header(s) {
   const balance = s.balance.toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const amount = s.loggedIn ? `<b>PHP ${balance}</b>` : '';
+  const wallet = s.loggedIn
+    ? `<button class="wallet-trigger" aria-label="Wallet, PHP ${balance}" data-action="open" data-value="wallet"><span class="wallet-chip"><b>PHP ${balance}</b><span class="wallet-action">${icon('wallet-clasp',20)}</span></span></button>`
+    : '';
   const pending = s.rewardView?.pendingCount || 0;
   const rewardLabel = pending ? `Rewards, ${pending} to claim` : 'Rewards';
   const account = s.loggedIn
     ? `<button class="header-rewards" data-action="nav" data-value="rewards" aria-label="${rewardLabel}" title="${rewardLabel}" ${s.page === 'rewards' ? 'aria-current="page"' : ''}>${icon('gift',22)}${pending ? '<i class="reward-dot" aria-hidden="true"></i>' : ''}</button>
        <button class="avatar-trigger" aria-label="Player menu" aria-expanded="false" data-action="open" data-value="profile">${icon('profile-solid',26)}</button>`
     : '<button class="login-trigger" data-action="open" data-value="login">Log in</button>';
-  return `<button class="logo-button" aria-label="BeSt, Home" data-action="logo">${brand}</button><button class="wallet-trigger" aria-label="Wallet${s.loggedIn?', PHP '+balance:''}" data-action="open" data-value="wallet"><span class="wallet-chip">${amount}<span class="wallet-action">${icon('wallet-clasp',20)}</span></span></button><div class="header-account">${account}</div>`;
+  return `<button class="logo-button" aria-label="BeSt, Home" data-action="logo">${brand}</button>${wallet}<div class="header-account">${account}</div>`;
 }
 export function dock(tab,type) {
   return ['menu','casino','sports','promos'].map(id=>{
@@ -26,11 +30,29 @@ export function dock(tab,type) {
   }).join('');
 }
 function row(glyph,text,action,value,options={}) {
+  const count = options.count > 0 ? `<span class="menu-count" aria-hidden="true">${options.count}</span>` : '';
   const tail = options.tail ? '<span class="row-tail">'+icon(options.tail,16)+'</span>' : '';
-  return `<button class="menu-row ${options.active?'current':''} ${options.sub?'menu-sub':''}" data-action="${action}" data-value="${value}" ${options.attrs||''}>${glyph?icon(glyph,20):''}<span>${text}</span>${tail}</button>`;
+  return `<button class="menu-row ${options.active?'current':''} ${options.sub?'menu-sub':''}" data-action="${action}" data-value="${value}" ${options.attrs||''}>${glyph?icon(glyph,20):''}<span>${text}</span>${count}${tail}</button>`;
 }
 const closeButton = '<button class="icon-button" data-action="close" aria-label="Close">'+icon('x',21)+'</button>';
 const menuSports = ['Basketball', 'Soccer', 'Volleyball', 'Tennis', 'Badminton', 'Boxing', 'Baseball'];
+
+function membership(state) {
+  if (!state.loggedIn) return row('user', 'Log in', 'open', 'login');
+  const progress = vipProgress(state.vipView);
+  return `<div class="menu-member">
+    <div class="menu-member-heading"><strong>${escapeText(state.displayName)}</strong>
+      <span class="menu-member-tier vip-tier-tag vip-tone-${state.vipView.tier}">${progress.level}</span></div>
+    ${vipProgressBar(progress)}
+    <div class="menu-member-caption">
+      <div class="menu-member-progress">
+        <strong>${progress.total.toLocaleString('en-PH')} / ${progress.target.toLocaleString('en-PH')}</strong>
+        <button type="button" class="menu-xp-help" data-action="menu-xp-help" aria-label="How wagers count toward VIP progress" aria-expanded="false" aria-controls="menu-xp-rules">${icon('circle-help', 17)}</button>
+      </div>
+      <p class="menu-xp-rules" id="menu-xp-rules" hidden>Sports bets contribute 3x to VIP progress, other casino bets 1x. Voided bets excluded.</p>
+    </div>
+  </div>`;
+}
 
 export function drawer(ctx) {
   const {state, pageParams, params} = ctx;
@@ -53,18 +75,24 @@ export function drawer(ctx) {
     + sub('View All', 'menu-promos', 'promos', page === 'promos');
   const policies = ['terms', 'privacy'].map(key => sub(pageNames[key], 'nav', key, page === key)).join('');
 
+  const pending = state.loggedIn ? state.rewardView?.pendingCount || 0 : 0;
   return `<aside class="drawer" role="dialog" aria-modal="true" aria-label="Menu" tabindex="-1">
     <div class="side-head"><button class="logo-button" aria-label="BeSt, Home" data-action="logo">${brand}</button>${closeButton}</div>
     <div class="side-content">
+      <div class="menu-membership">${membership(state)}</div>
       <div class="menu-group">
         ${row('house','Home','nav','home',{active:page === 'home'})}
         ${section('dock-casino', 'Casino', 'casino', casino, page === 'casino' || page === 'casino-directory')}
         ${section('dock-sports', 'Sports', 'sports', sports, page === 'sports')}
       </div>
       <div class="menu-group">
+        ${row('trophy', 'VIP Club', 'nav', 'vip', {active:page === 'vip'})}
         ${section('dock-promos', 'Promos', 'promos', promos, page === 'promos' || !!pageParams.promoId)}
         ${row('check-circle','Tasks','nav','tasks',{active:page === 'tasks'})}
-        ${row('gift','Rewards','nav','rewards',{active:page === 'rewards'})}
+        ${row('gift','Rewards','nav','rewards',{
+          active:page === 'rewards', count:pending,
+          attrs:pending ? `aria-label="Rewards, ${pending} to claim"` : '',
+        })}
       </div>
       <div class="menu-group">${placeholder('user', 'Referral')}${placeholder('layers', 'Affiliate')}</div>
       <div class="menu-group">
@@ -73,12 +101,11 @@ export function drawer(ctx) {
         ${section('info', 'About Us', 'about', policies, page === 'terms' || page === 'privacy')}
       </div>
     </div>
-    <span class="menu-toast" role="status"></span>
   </aside>`;
 }
 export function profile() {
   const entries = [
-    ['user', 'Profile', 'account'],
+    ['user', 'Account', 'account'],
     ['wallet', 'Wallet', 'wallet'],
     ['receipt', 'Transactions', 'records'],
     ['ticket', 'My Bets', 'my-bets'],
@@ -87,7 +114,8 @@ export function profile() {
   return `<section class="profile" role="dialog" aria-modal="true" aria-label="Player menu" tabindex="-1">${entries.map(([glyph, label, target]) => row(glyph, label, 'open', target)).join('')}</section>`;
 }
 export function sheet(title,body,type,depth) {
-  const full = ['preview','search'].includes(type);
-  const returnButton = depth>1 ? backButton(icon):'';
-  return `<section class="sheet ${full?'full':type === 'casino-filters'?'bottom':'centered'}" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"><div class="sheet-head ${returnButton?'has-back':''}">${returnButton}<h2 id="sheet-title">${title}</h2>${closeButton}</div><div class="sheet-body">${body}</div></section>`;
+  const full = ['preview','vip-samples','search'].includes(type);
+  const returnButton = depth>1 && !['wallet','deposit','withdraw','my-bet-details','logout'].includes(type) ? backButton(icon):'';
+  const bottom = type === 'casino-filters';
+  return `<section class="sheet ${full?'full':bottom?'bottom':'centered'}${type === 'logout' ? ' logout-sheet' : ''}" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"><div class="sheet-head ${returnButton?'has-back':''}">${returnButton}<h2 id="sheet-title">${title}</h2>${type === 'logout' ? '' : closeButton}</div><div class="sheet-body">${body}</div></section>`;
 }

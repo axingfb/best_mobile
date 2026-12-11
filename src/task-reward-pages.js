@@ -1,13 +1,11 @@
 import {backButton} from './back-button.js';
-import { escapeText as esc } from './html.js';
+import { escapeText as esc, formatPesos as peso } from './html.js';
 import { promoTimeZone } from './promo-data.js';
 
-const amountFormat = new Intl.NumberFormat('en-PH', {maximumFractionDigits: 2});
 const timeFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: promoTimeZone, day: 'numeric', month: 'short', year: 'numeric',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
-const peso = value => '₱' + amountFormat.format(value);
 
 const taskTabs = {starter: 'Starter Tasks', daily: 'Daily Tasks'};
 const rewardTabs = {pending: 'To Claim', claimed: 'Claimed', expired: 'Expired'};
@@ -120,29 +118,51 @@ export function renderTasks(ctx) {
 function recordCard(ctx, record, retained) {
   const pending = record.status === 'pending';
   const claimed = record.status === 'claimed';
-  const stamp = new Date(claimed ? record.claimedAt : record.expiresAt);
-  const timeLabel = claimed ? (record.mode === 'auto' ? 'Auto-credited' : 'Claimed') : pending ? 'Expires' : 'Expired';
-  return `<li class="reward-card task-card" data-reward-id="${esc(record.id)}">
-    <span class="task-icon" role="img" aria-label="${esc(record.sourceType)}">${ctx.icon(record.sourceType === 'Promotion' ? 'gift' : 'check-circle', 20)}</span>
+  const locked = record.status === 'locked';
+  const vip = record.sourceType === 'VIP';
+  const stamp = new Date(locked ? record.availableAt : claimed ? record.claimedAt : record.expiresAt);
+  const creditedLabel = vip ? 'Credited' : 'Auto-credited';
+  const timeLabel = locked ? 'Available' : claimed ? (record.mode === 'auto' ? creditedLabel : 'Claimed') : pending ? 'Expires' : 'Expired';
+  return `<li class="reward-card task-card" data-reward-status="${retained ? 'claimed' : record.status}" data-reward-id="${esc(record.id)}">
+    <span class="task-icon" role="img" aria-label="${esc(record.sourceType)}">${ctx.icon(vip ? 'star' : record.sourceType === 'Promotion' ? 'gift' : 'check-circle', 20)}</span>
     <div class="task-copy">
-      <h2>${esc(record.sourceName)}</h2>${bonusTerms(record)}
+      <h2>${esc(record.sourceName)}</h2>${bonusTerms(record)}${vip && record.periodLabel ? `<p class="reward-period">${esc(record.periodLabel)}</p>` : ''}
     </div>
-    ${pending ? `<div class="task-controls">${retained ? '<button type="button" class="reward-action gd-secondary" disabled>Claimed</button>' : claim(record.id, record.sourceName, record.amount)}</div>` : ''}
-    <p class="reward-time">${timeLabel} <time datetime="${stamp.toISOString()}">${timeFormat.format(stamp)}${claimed ? ' PHT' : ''}</time></p>
+    ${pending || retained ? `<div class="task-controls">${retained ? '<button type="button" class="reward-action gd-secondary" disabled>Claimed</button>' : claim(record.id, record.sourceName, record.amount)}</div>` : ''}
+    <p class="reward-time">${timeLabel} <time datetime="${stamp.toISOString()}">${timeFormat.format(stamp)}${claimed || vip ? ' PHT' : ''}</time></p>
   </li>`;
+}
+
+export function renderRewardClaim(ctx, id) {
+  const record = ctx.state.rewardView.records.find(item => item.id === id);
+  if (record?.status !== 'pending') {
+    const label = record?.status === 'claimed' ? 'Already claimed' : record?.status === 'expired' ? 'Reward expired' : 'Reward unavailable';
+    return `<div class="ac-pane"><p role="status">${label}</p><button class="ac-secondary" data-action="back">Close</button></div>`;
+  }
+  const expiry = new Date(record.expiresAt);
+  return `<div class="ac-pane reward-confirm">
+    <div class="ac-balance"><span>${esc(record.sourceName)}</span><strong>${peso(record.amount)}</strong></div>
+    <dl class="ac-details">
+      <div class="ac-pair"><dt>Wagering requirement</dt><dd>${esc(record.multiplier)}× · ${peso(record.wageringRequired)}</dd></div>
+      <div class="ac-pair"><dt>Claim by</dt><dd><time datetime="${expiry.toISOString()}">${timeFormat.format(expiry)} PHT</time></dd></div>
+    </dl>
+    <button type="button" class="ac-primary" data-action="reward-confirm" data-value="${esc(id)}">Confirm claim</button>
+  </div>`;
 }
 
 export function renderRewards(ctx, retainedClaims) {
   if (!ctx.state.loggedIn) return guest(ctx, 'Rewards', 'Log in to see your rewards.');
   const tab = Object.hasOwn(rewardTabs, ctx.pageParams.tab) ? ctx.pageParams.tab : 'pending';
   const records = ctx.state.rewardView.records.filter(record => record.status === tab);
+  const scheduled = tab === 'pending' ? ctx.state.rewardView.records.filter(record => record.status === 'locked') : [];
   if (tab === 'pending') {
-    records.push(...retainedClaims.values());
+    records.push(...ctx.state.rewardView.records.filter(record => record.status === 'claimed' && retainedClaims.has(record.id)));
     records.sort((a, b) => b.earnedAt - a.earnedAt || a.id.localeCompare(b.id));
   }
   return `<article class="wrap lobby-page reward-page">${pageHeading(ctx, 'Rewards')}
     ${tabs(rewardTabs, tab, 'reward-tab', 'Reward status')}
-    ${records.length ? `<ul class="reward-list task-list" aria-label="${rewardTabs[tab]}">${records.map(record => recordCard(ctx, record, retainedClaims.has(record.id))).join('')}</ul>`
-      : `<div class="reward-empty" role="status">${ctx.icon('gift', 32)}<p>${emptyLabels[tab]}</p></div>`}
+    ${records.length ? `<ul class="reward-list task-list" aria-label="${rewardTabs[tab]}">${records.map(record => recordCard(ctx, record, tab === 'pending' && retainedClaims.has(record.id))).join('')}</ul>`
+      : scheduled.length ? '' : `<div class="reward-empty" role="status">${ctx.icon('gift', 32)}<p>${emptyLabels[tab]}</p></div>`}
+    ${scheduled.length ? `<section class="reward-scheduled"><h2>Scheduled</h2><ul class="reward-list task-list">${scheduled.map(record => recordCard(ctx, record, false)).join('')}</ul></section>` : ''}
   </article>`;
 }

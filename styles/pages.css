@@ -1,5 +1,5 @@
 /* Game catalogue, lobby rails and their shared detail views. */
-.lobby-page {
+.lobby-page,.personal-page {
   padding: 16px var(--gutter, 16px) 0;
   color: var(--text);
 }
@@ -65,7 +65,7 @@
   gap:6px;
   margin:0 0 14px -10px;
 }
-.sports-collection-head h1 {font-size:clamp(20px,6vw,25px);line-height:1.15;letter-spacing:-.04em}
+.sports-collection-head h1, .secondary-page.promotions-page > h1 {font-size:clamp(20px,6vw,25px);line-height:1.15;letter-spacing:-.04em;font-weight:700}
 @media (hover: hover) {
   .lobby-page .shelf-title:hover, .lobby-page .shelf-all:hover {color:var(--accent);text-decoration:underline}
 }
@@ -248,7 +248,11 @@
   overflow: clip;
   scrollbar-width: none;
 }
-.sportsbook { position: absolute; inset: 0; overflow: clip; }
+.sportsbook {
+  position: absolute;
+  inset: 0 0 calc(var(--nav-height) + var(--nav-bottom) + var(--safe-bottom) + 6px);
+  overflow: clip;
+}
 .sportsbook .brand-loading { z-index: 0; pointer-events: none; }
 .sportsbook-gutter-probe {
   position: absolute;
@@ -261,19 +265,16 @@
 .sportsbook-gutter-probe::-webkit-scrollbar { display: block; width: auto; }
 .sportsbook-frame {
   position: absolute;
-  inset: 60px 0 0;
+  inset: 0 auto auto 0;
   display: block;
   width: calc(100% + var(--sportsbook-gutter, 0px));
-  height: calc(100% - 60px);
+  height: 100%;
   border: 0;
 }
-.sports-slip-bar {
-  height: 60px; padding: 6px var(--gutter); display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; background: var(--surface); position: relative; z-index: 1;
+/* Preserve room for the provider's agreement text on short portrait screens. */
+@media (max-width: 600px) and (max-height: 650px) and (orientation: portrait) {
+  .sportsbook-frame { zoom: .75; }
 }
-.sports-slip-bar span { display: grid; gap: 2px; }
-.sports-slip-bar small { color: var(--muted); font-size: 12px; }
-.sports-slip-bar strong { font-size: 15px; }
 .public-page { padding-top: 6px; }
 .public-page h1 { margin-block: 12px 24px; }
 .lobby-page .public-back, .lobby-page .public-action {

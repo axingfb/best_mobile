@@ -42,10 +42,6 @@
 .ca-place[data-rank="1"] { color: #f5d584; background: #423a27; }
 .ca-place[data-rank="2"] { color: #d9e5f1; background: #303c49; }
 .ca-place[data-rank="3"] { color: #efb990; background: #40352f; }
-.ca-pager { display: flex; align-items: center; justify-content: center; gap: 3px; margin-top: 12px; }
-.ca-pager button { padding: 0 8px; min-width: 44px; height: 44px; font-size: 13px; font-weight: 600; border-radius: 8px; }
-.ca-pager button[aria-current="page"] { color: var(--accent); background: var(--surface); }
-.ca-pager button:disabled { color: var(--quiet); opacity: .65; }
 .ca-history, .ca-result { font-variant-numeric: tabular-nums; }
 .ca-history-entry h3, .ca-result-summary h3 { font-size: 16px; line-height: 1.2; font-weight: 700; }
 .ca-result time, .ca-history time { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }

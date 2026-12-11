@@ -82,7 +82,7 @@ function card(ctx, promo, index) {
 
 export function renderPromosList(ctx, footerHTML = '') {
   return `<div class="wrap lobby-page secondary-page promotions-page">
-    <h1 class="sr-only">Promos</h1>
+    <h1>Promos</h1>
     <ul class="promos-list" role="list">${promotions.map((promo, index) => card(ctx, promo, index)).join('')}</ul>
     ${footerHTML}
   </div>`;

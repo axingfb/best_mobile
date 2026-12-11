@@ -194,8 +194,8 @@
 .task-payout strong { font-size: 14px; color: var(--accent); }
 .task-payout small { font-size: 12px; color: var(--muted); }
 .task-controls { min-height: var(--tap); display: grid; align-items: center; width: 88px; text-align: center; }
-.task-controls .reward-action { border-radius: 22px; width: 100%; padding-inline: 6px; line-height: 1.15; }
-.task-controls .reward-state { display: block; padding: 6px 9px; border-radius: 20px; background: var(--panel); color: var(--muted); font-size: 12px; }
+.task-controls .reward-action, .task-controls .reward-state { box-sizing: border-box; display: grid; place-items: center; width: 100%; height: var(--tap); padding: 0 6px; border-radius: 22px; line-height: 1.15; }
+.task-controls .reward-state { margin: 0; background: var(--panel); color: var(--muted); font-size: 12px; }
 .task-controls .reward-state svg { display: none; }
 .task-copy .task-progress { margin-top: 7px; }
 @media (max-width:359px) {
@@ -205,5 +205,20 @@
   .task-controls { max-width: 78px; }
 }
 
-#claim-toast { position: absolute; z-index: 5; left: 50%; bottom: calc(var(--nav-clearance) + var(--safe-bottom)); transform: translateX(-50%); border: 1px solid var(--line); border-radius: 20px; padding: 8px 18px; background: var(--panel); color: var(--text); font-size: 14px; pointer-events: none; }
 .task-controls .reward-action:disabled { color: var(--muted); background: var(--panel); }
+
+[data-reward-status="claimed"] .task-payout strong { color: var(--muted); }
+[data-reward-status="claimed"] .task-icon { color: var(--success); }
+
+[data-reward-status="expired"] .task-copy h2,
+[data-reward-status="expired"] .task-payout strong,
+[data-reward-status="expired"] .task-payout small,
+[data-reward-status="expired"] .reward-time,
+[data-reward-status="expired"] .task-icon { color: var(--quiet); }
+
+[data-reward-status="expired"] .task-icon { background: var(--panel); }
+
+.reward-period { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.reward-scheduled > h2 { font-size: 17px; margin: 16px 0 8px; }
+[data-reward-id]:not(:has(.task-controls)) > .task-copy { grid-column: 2 / -1; }
+.reward-confirm .ac-balance { background: var(--surface); }

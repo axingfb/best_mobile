@@ -1,25 +1,15 @@
 .faq-page {
   padding: 16px var(--gutter) 0;
 }
-.faq-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 125px;
-  overflow: hidden;
-  padding-left: 16px;
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-.faq-banner h1, .faq-article h1 {
+.faq-page > .sports-collection-head { margin-inline-start: 0; }
+.faq-article h1 {
   font-size: 24px;
   line-height: 1.25;
   letter-spacing: -.025em;
 }
-.faq-banner img { display: block; height: 100%; width: auto; }
 
 .faq-topics {
-  margin-block: 24px;
+  margin-bottom: 24px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -33,7 +23,7 @@
   border-radius: 100px;
   background: var(--input);
 }
-.faq-topics a, .faq-pagination :is(a, button), .faq-tag {
+.faq-topics a, .faq-tag {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -80,9 +70,7 @@
 }
 .faq-published { margin-top: auto; padding-top: 16px; font-weight: 600; }
 .faq-published time { display: block; color: var(--text); }
-.faq-pagination { display: flex; justify-content: center; gap: 8px; margin-top: 24px; }
-.faq-pagination :is(a, button), .faq-trail a { border-radius: 8px; background: var(--control); }
-.faq-pagination button:disabled { opacity: .5; }
+.faq-trail a { border-radius: 8px; background: var(--control); }
 
 .faq-trail, .faq-byline, .faq-share { display: flex; align-items: center; gap: 8px; }
 .faq-trail { margin-bottom: 16px; }
@@ -132,5 +120,5 @@
 .faq-related .faq-cards { margin-top: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (hover: hover) {
   .faq-card:hover { transform: translateY(-2px); background: var(--panel); }
-  .faq-topics a:hover, .faq-tag:hover, .faq-share a:hover, .faq-pagination a:hover, .faq-trail a:hover { background: var(--panel); }
+  .faq-topics a:hover, .faq-tag:hover, .faq-share a:hover, .faq-trail a:hover { background: var(--panel); }
 }

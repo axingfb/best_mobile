@@ -1,5 +1,8 @@
 import {rewardConfig} from './reward-config.js';
 import {getPromotion, promoTimeZone} from './promo-data.js';
+import {advanceVip, createVipModel, settleVipBet, vipSnapshot} from './vip-model.js';
+import {vipPreviewNow, setVipPreviewTime} from './vip-clock.js';
+import {vipScenarios} from './vip-config.js';
 
 const dayMs = 86400000;
 const dayFormat = new Intl.DateTimeFormat('sv-SE', {
@@ -17,6 +20,8 @@ let clockOffset = 0;
 let clockInMemory = false;
 
 export function rewardNow() {
+  const pinned = vipPreviewNow();
+  if (pinned != null) return pinned;
   if (!clockInMemory) {
     try { clockOffset = Number(sessionStorage.getItem(clockKey)) || 0; } catch { /* Private preview. */ }
   }
@@ -26,6 +31,7 @@ export function rewardNow() {
 export function setRewardClock(timestamp) {
   const at = timestamp == null ? Date.now() : new Date(timestamp).getTime();
   if (!Number.isFinite(at)) throw new RangeError('Invalid preview date');
+  if (setVipPreviewTime(at)) return;
   clockOffset = timestamp == null ? 0 : at - Date.now();
   try {
     if (timestamp == null) sessionStorage.removeItem(clockKey);
@@ -41,15 +47,31 @@ function read(key) {
 function write(key, item) {
   try { localStorage.setItem(key, JSON.stringify(item)); } catch { memory.set(key, item); }
 }
-function actionsIn(prefix) {
+function keysIn(prefix) {
   const keys = new Set(memory.keys());
   try {
     for (let i = 0; i < localStorage.length; i++) keys.add(localStorage.key(i));
   } catch { /* Read the in-memory journal. */ }
-  return [...keys].filter(key => key?.startsWith(prefix)).map(read).filter(Boolean)
+  return [...keys].filter(key => key?.startsWith(prefix));
+}
+function actionsIn(prefix) {
+  return keysIn(prefix).map(read).filter(Boolean)
     .sort((a, b) => a.sequence - b.sequence || a.key.localeCompare(b.key));
 }
-const prefixFor = state => rewardStoragePrefix + state.scenario + ':';
+export const rewardAccountPrefix = state => rewardStoragePrefix + (state.ledgerAccount || state.scenario) + ':';
+
+export function resetVipDemoAccount(state) {
+  if (!vipScenarios.some(scenario => scenario.id === state.scenario)) return false;
+  const prefix = rewardAccountPrefix(state);
+  for (const key of keysIn(prefix)) {
+    // A second tab may refresh midway through reset with its old wallet in
+    // memory. All tabs replay from the same immutable original opening.
+    if (key === prefix + 'opening') continue;
+    try { localStorage.removeItem(key); } catch { /* Storage may be disabled. */ }
+    memory.delete(key);
+  }
+  return true;
+}
 
 function taskText(template, target) {
   const number = target.toLocaleString('en-PH');
@@ -85,12 +107,13 @@ function recordTime(record, fallback) {
 }
 
 function opening(state, at) {
-  const key = prefixFor(state) + 'opening';
+  const key = rewardAccountPrefix(state) + 'opening';
   let base = read(key);
   if (!base) {
     const verification = state.verificationStatus || (state.pendingVerification ? 'review' : state.restricted ? 'unverified' : 'approved');
     base = {
-      at, balance: state.balance, verification, records: state.records || [],
+      at: vipScenarios.find(sample => sample.id === state.scenario)?.at ?? at,
+      balance: state.balance, verification, records: state.records || [],
       rules: rulesFor([...byId.keys()]), promo: depositTerms(),
       examples: state.scenario === 'new-player' ? [] : rewardConfig.promotionExamples.map(example => ({
         ...example, claimDays: example.claimDays ?? rewardConfig.claimDays,
@@ -164,6 +187,7 @@ function applyBet(book, bet, rules, at) {
   if (bet.status === 'Open') return;
   book.balance = cash(book.balance + (bet.status === 'Void' ? bet.stake : bet.payout));
   if (bet.status !== 'Settled' || !bet.valid) return;
+  if (at <= book.asOf) settleVipBet(book.vip, bet, at);
   if (bet.category === 'Slots') {
     progress(book, 'slots', (book.progress.get('slots') || 0) + bet.stake, rules.slots, at);
   }
@@ -207,24 +231,70 @@ function apply(book, event) {
   }
 }
 
+// Freeze eligibility and terms at cutoff, including ineligible periods.
+// Subsequent config changes may affect open periods but cannot reprice a receipt.
+function freezeVipSettlements(book, at) {
+  for (const [id, settlement] of book.vip.settlements) {
+    if (settlement.at > at || book.vipLocks.has(id)) continue;
+    const key = book.vipLockPrefix + id;
+    const stored = read(key);
+    const lock = stored || {id, at: settlement.at, record: settlement.record};
+    if (!stored) write(key, lock);
+    book.vipLocks.set(id, lock);
+  }
+}
+
+// Replay released awards into the wallet before any balance-sensitive action.
+function syncVipAwards(book, at) {
+  advanceVip(book.vip, at);
+  freezeVipSettlements(book, at);
+  for (const lock of book.vipLocks.values()) {
+    const terms = lock.record;
+    if (!terms || at < lock.at) continue;
+    let record = book.awards.get(terms.id);
+    if (!record) {
+      record = {...terms, sourceType: 'VIP', earnedAt: terms.availableAt,
+        wageringRequired: cash(terms.amount * terms.multiplier), claimedAt: null, status: 'locked'};
+      book.awards.set(record.id, record);
+    }
+    if (record.status !== 'locked' || at < record.availableAt) continue;
+    if (record.mode === 'manual') {
+      record.status = 'pending';
+    } else {
+      record.status = 'claimed';
+      record.claimedAt = record.availableAt;
+      book.balance = cash(book.balance + record.amount);
+    }
+  }
+}
+
 function readBook(state, at) {
   const base = opening(state, at);
+  const vipLockPrefix = rewardAccountPrefix(state) + 'vip-cutoff:';
+  const locks = keysIn(vipLockPrefix).map(read).filter(Boolean);
   const book = {
     balance: base.balance, verification: base.verification, transfers: new Map(), bets: new Map(),
     progress: new Map(), finished: new Set(), awards: new Map(), sequence: 0,
+    vip: createVipModel(state.scenario, base.at), asOf: at,
+    vipLockPrefix, vipLocks: new Map(locks.map(lock => [lock.id, lock])),
   };
-  for (const sample of base.examples) {
+  const examples = state.ledgerAccount && !base.examples.length ? rewardConfig.promotionExamples : base.examples;
+  for (const sample of examples) {
     const promo = getPromotion(sample.promoId);
-    award(book, 'example:' + promo.id, 'Promotion', promo.title, sample, base.at - sample.hoursAgo * 3600000, true);
+    award(book, 'example:' + promo.id, 'Promotion', promo.title, {...sample, claimDays:sample.claimDays ?? rewardConfig.claimDays}, base.at - sample.hoursAgo * 3600000, true);
   }
   for (const record of [...base.records].sort((a, b) => recordTime(a, base.at) - recordTime(b, base.at))) {
     applyTransfer(book, record, base.rules, base.promo, recordTime(record, base.at), true);
   }
   if (base.verification === 'approved') progress(book, 'kyc', 1, base.rules.kyc, base.at);
-  for (const event of actionsIn(prefixFor(state) + 'event:')) {
+  for (const event of actionsIn(rewardAccountPrefix(state) + 'event:')) {
+    // A legacy preview clock can rewind. Recover terminal journal actions
+    // without letting a later event pull VIP funds or XP into the past.
+    syncVipAwards(book, Math.min(event.at, at));
     apply(book, event);
     book.sequence = event.sequence;
   }
+  syncVipAwards(book, at);
   return book;
 }
 
@@ -243,7 +313,7 @@ function visibleBook(state, book, now) {
     // A preview clock can be restored to an earlier time. Keep observed expiry
     // terminal, just like a claim, without crediting money or creating wagering.
     const key = 'expire:' + record.id;
-    write(prefixFor(state) + 'event:' + key, {key, type: 'expire', at: now, id: record.id, sequence: ++book.sequence});
+    write(rewardAccountPrefix(state) + 'event:' + key, {key, type: 'expire', at: now, id: record.id, sequence: ++book.sequence});
     record.status = 'expired';
   }
   const rewards = new Map(records.map(record => [record.id, record]));
@@ -271,9 +341,13 @@ function visibleBook(state, book, now) {
   state.bets = [...book.bets.values()].sort((a, b) => b.at - a.at);
   state.verificationStatus = book.verification;
   state.pendingVerification = book.verification === 'review';
+  state.vipView = vipSnapshot(book.vip);
+  state.vipView.locked = records.filter(record => record.sourceType === 'VIP').sort((a, b) => b.availableAt - a.availableAt);
   state.rewardView = {
     tasks, records: records.sort((a, b) => (b.claimedAt ?? b.earnedAt) - (a.claimedAt ?? a.earnedAt)),
-    pendingCount: pending.length, nextChangeAt: Math.min(midnight, ...pending.map(record => record.expiresAt)),
+    pendingCount: pending.length,
+    nextChangeAt: Math.min(midnight, ...pending.map(record => record.expiresAt),
+      ...state.vipView.locked.filter(record => record.status === 'locked').map(record => record.availableAt)),
     wageringRequirements: requirements,
     wageringRequired: cash(requirements.reduce((sum, item) => sum + item.amount, 0)),
   };
@@ -282,6 +356,7 @@ function visibleBook(state, book, now) {
 
 export function syncRewards(state, now = rewardNow()) {
   if (state.loggedIn) return visibleBook(state, readBook(state, now), now);
+  state.vipView = null;
   state.bets = [];
   state.rewardView = {tasks: [], records: [], pendingCount: 0, nextChangeAt: null, wageringRequired: 0, wageringRequirements: []};
   return state.rewardView;
@@ -290,7 +365,7 @@ export function syncRewards(state, now = rewardNow()) {
 // Each transition has its own stable key. Concurrent tabs claiming different
 // awards append different entries; two claims for one award project one credit.
 function append(state, book, event, key) {
-  const storeKey = prefixFor(state) + 'event:' + key;
+  const storeKey = rewardAccountPrefix(state) + 'event:' + key;
   if (read(storeKey)) return false;
   write(storeKey, {...event, key, sequence: book.sequence + 1});
   syncRewards(state, event.at);

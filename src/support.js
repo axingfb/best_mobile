@@ -9,7 +9,7 @@ const topics = {
   Wallet: ['Wallet records', 'Open Transactions from the player menu to review amounts, references and the status of each transfer.'],
   Verification: ['Verification status', 'Account & Security shows your identity verification status. Wallet transfers are paused while verification is under review.'],
   Protection: ['Account protection', 'Review your daily limit under Betting Limits. Open Responsible Gaming for public information and the Self-Exclusion portal.'],
-  Membership: ['VIP membership', 'The Emerald profile includes member support. You can find your membership details under VIP Benefits.'],
+  Membership: ['VIP membership', 'Open VIP Club from the menu to see your tier and rewards. Platinum and Diamond members can open VIP Support from their tier benefits.'],
   Transaction: ['Order review', 'A processing transfer stays in Transactions with its reference. Include that reference in your message if you need help with the transfer.'],
 };
 const featured = ['blackjack', 'keno', 'plinko', 'roulette'];

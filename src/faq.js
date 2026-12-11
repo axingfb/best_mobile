@@ -1,6 +1,7 @@
 import {backButton} from './back-button.js';
 import {faqGuides} from './faq-guides.js';
 import {escapeText as esc} from './html.js';
+import {showMore} from './pagination.js';
 
 const topics = ['All guides', ...new Set(faqGuides.map(guide => guide.topic))];
 const pageSize = 3;
@@ -35,29 +36,20 @@ function guideCard(guide, heading = 'h2') {
   </a></li>`;
 }
 
-function pagination(topic, page, last) {
-  if (last <= 1) return '';
-  function link(label, target) {
-    if (target < 1 || target > last) return `<button type="button" disabled>${label}</button>`;
-    return `<a id="faq-page-${target}" data-action="faq-link" href="${esc(faqHref(topic, target))}">${label}</a>`;
-  }
-  return `<nav class="faq-pagination" aria-label="Guide pages">${link('Previous', page - 1)}${link('Next', page + 1)}</nav>`;
-}
-
-export function renderFaqList({pageParams}, footer) {
+export function renderFaqList({pageParams, icon}, footer) {
   const {topic = 'all', listPage = 1} = pageParams;
   const guides = guidesFor(topic);
-  const cards = guides.slice((listPage - 1) * pageSize, listPage * pageSize);
+  const cards = guides.slice(0, listPage * pageSize);
   return `<div class="wrap faq-page">
-    <header class="faq-banner" data-enter><h1>FAQ</h1><img src="assets/faq/header.webp" width="240" height="250" alt=""></header>
+    <header class="sports-collection-head" data-enter>${backButton(icon)}<h1>FAQ</h1></header>
     <nav class="faq-topics" aria-label="FAQ topics" data-scroll-key="faq-topics"><div>
       ${topics.map(label => {
         const key = topicKey(label);
         return `<a id="faq-topic-${key}" data-action="faq-link" href="${faqHref(key)}" ${key === topic ? 'aria-current="page"' : ''}>${esc(label)}</a>`;
       }).join('')}
     </div></nav>
-    <ul class="faq-cards" aria-label="Guides, page ${listPage}">${cards.map(guide => guideCard(guide)).join('')}</ul>
-    ${pagination(topic, listPage, Math.ceil(guides.length / pageSize))}
+    <ul class="faq-cards" aria-label="Guides">${cards.map(guide => guideCard(guide)).join('')}</ul>
+    ${showMore('faq-more', cards.length, guides.length, listPage + 1)}
     ${footer}
   </div>`;
 }

@@ -22,6 +22,9 @@
   <link rel="stylesheet" href="styles/task-rewards.css">
   <link rel="stylesheet" href="styles/banner-carousel.css">
   <link rel="stylesheet" href="styles/account.css">
+  <link rel="stylesheet" href="styles/auth.css">
+  <link rel="stylesheet" href="styles/transactions.css">
+  <link rel="stylesheet" href="styles/my-bets.css">
   <link rel="stylesheet" href="styles/support.css">
   <link rel="stylesheet" href="styles/casino-discovery.css">
   <link rel="stylesheet" href="styles/provider-tiles.css">
@@ -30,6 +33,7 @@
   <link rel="stylesheet" href="styles/casino-wins.css">
   <link rel="stylesheet" href="styles/card-wins.css">
   <link rel="stylesheet" href="styles/jackpot-banner.css">
+  <link rel="stylesheet" href="styles/vip.css">
   <script type="module" src="src/loading.js"></script>
   <script type="module">
     import('./src/app.js').catch(error => {
@@ -60,7 +64,12 @@
       <nav id="dock" class="dock" aria-label="Main navigation"></nav>
     </div>
     <div id="overlay" hidden></div>
-    <div id="claim-toast" aria-hidden="true" hidden>Reward claimed</div>
+    <div id="global-toast" class="global-toast" hidden>
+      <span class="toast-icon" aria-hidden="true"></span>
+      <div class="toast-copy"><strong class="toast-title"></strong><p class="toast-message"></p></div>
+      <button type="button" class="toast-close" aria-label="Dismiss notification">×</button>
+      <span class="toast-progress" aria-hidden="true"></span>
+    </div>
     <div id="announce" role="status" aria-live="polite" class="sr-only"></div>
     <noscript><p>Enable JavaScript to browse the S Bet game library.</p></noscript>
   </div>

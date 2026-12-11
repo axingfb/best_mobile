@@ -1,12 +1,16 @@
+import {renderMyBets, renderBetDetails} from './my-bets.js';
 import {categoryNames, games, getGame} from './catalog.js';
 import {recordBet, recordTransfer, rewardNow, setRewardClock, setVerification, syncRewards} from './reward-ledger.js';
+import {vipScenarios} from './vip-config.js';
+import {vipPreviewNow} from './vip-clock.js';
 
 const fixtureGroups = [
   ['guest', 'Guest', 'Signed out'],
   ['recent', 'Returning player', 'Recent games available'],
   ['new-player', 'New player', 'No previous transfers or bets'],
+  ['kyc-rejected', 'KYC rejected', 'Verification can be retried'],
   ['unverified', 'Awaiting verification', 'Wallet verification in review'],
-  ['vip', 'Existing VIP', 'Legacy benefits available'],
+  ['vip', 'Existing VIP', 'Platinum member'],
   ['low-balance', 'Low balance', 'PHP 5 available to play'],
   ['restricted', 'Restricted account', 'Wallet activity paused'],
   ['processing', 'Order in progress', 'Withdrawal under review'],
@@ -24,7 +28,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => (
 ));
 
 export function createScenario(id = 'recent', historyIds = gameHistory) {
-  const scenario = scenarioOptions.some(option => option.id === id) ? id : 'recent';
+  const scenario = [...scenarioOptions, ...vipScenarios].some(option => option.id === id) ? id : 'recent';
   const loggedIn = scenario !== 'guest';
   const processing = scenario === 'processing';
   const newPlayer = scenario === 'new-player';
@@ -36,10 +40,13 @@ export function createScenario(id = 'recent', historyIds = gameHistory) {
     id: 'SB-0417', kind: 'Withdrawal', amount: 250, status: 'Processing', stamp: '09 Dec 2026 · 09:10',
   });
   return {
-    scenario, loggedIn, vip: scenario === 'vip', restricted: scenario === 'restricted',
+    memberId: 'SB-0216', maskedPhone: '+63 905****111',
+    passwordsSet: {login:true, wallet:false},
+    kycLevel: scenario === 'unverified' ? 'Under Review' : scenario === 'kyc-rejected' ? 'Rejected' : scenario.startsWith('vip') ? 'Fully Verified' : 'Basic',
+    scenario, loggedIn, restricted: scenario === 'restricted',
     pendingVerification: scenario === 'unverified', processing,
     verificationStatus: newPlayer || !loggedIn ? 'unverified' : scenario === 'unverified' ? 'review' : 'approved',
-    displayName: loggedIn ? 'Axing' : 'Guest', supportMessages: [], supportDraft: '',
+    displayName: scenario === 'vip-gold' ? 'Alexandria Santiago Villanueva' : loggedIn ? 'Axing' : 'Guest', supportMessages: [], supportDraft: '',
     balance: newPlayer ? 1000 : scenario === 'low-balance' ? 5 : loggedIn ? 2840.50 : 0, records, bets: [], limits: {daily: 500},
     historyIds: ['recent', 'vip', 'processing'].includes(scenario) ? [...new Set(historyIds)] : [],
     favorites: loggedIn && historyIds.length ? [historyIds[0]] : [],
@@ -47,8 +54,8 @@ export function createScenario(id = 'recent', historyIds = gameHistory) {
 }
 
 const titles = {
-  wallet: 'Wallet', records: 'Transactions', 'my-bets': 'My Bets', account: 'Account & Security', rewards: 'My Rewards',
-  vip: 'VIP Benefits', limits: 'Betting Limits', logout: 'Log out', login: 'Log in',
+  wallet: 'Wallet', records: 'Transactions', 'my-bets': 'My Bets', 'my-bet-details': 'Bet Details', account: 'Account', rewards: 'My Rewards',
+  limits: 'Betting Limits', logout: 'Log Out', login: 'Log in',
   support: 'Help & Support', preview: 'Local preview', record: 'Transaction details',
   deposit: 'Deposit', withdraw: 'Withdraw', verification: 'Account verification',
   rewardDetail: 'Reward details', 'bet-slip': 'Bet slip',
@@ -68,7 +75,7 @@ function row(ctx, icon, label, note, action, value = '', suffix = '') {
 
 function notice(ctx, icon, title, detail, tone = '') {
   return '<div class="ac-notice ' + tone + '">' + ctx.icon(icon, 20) +
-    '<div><strong>' + esc(title) + '</strong><p>' + esc(detail) + '</p></div></div>';
+    '<div><strong>' + esc(title) + '</strong>' + (detail ? '<p>' + esc(detail) + '</p>' : '') + '</div></div>';
 }
 
 function pair(label, value) {
@@ -76,7 +83,7 @@ function pair(label, value) {
 }
 
 function locked(ctx) {
-  return notice(ctx, 'lock', 'Sign in to continue', 'Use the fictional player profile to open this area.') +
+  return notice(ctx, 'lock', 'Log in to continue', '') +
     button('ac-open', 'login', 'Log in');
 }
 
@@ -155,14 +162,8 @@ function transfer(ctx, params, kind) {
     button('ac-submit', kind, 'Submit', 'ac-primary', issue || !amount ? 'disabled' : '');
 }
 
-function records(ctx, params) {
-  if (!ctx.state.loggedIn) return locked(ctx);
-  const filter = ['All', 'Processing', 'Completed'].includes(params.filter) ? params.filter : 'All';
-  const items = ctx.state.records.filter(record => filter === 'All' || record.status === filter);
-  return '<div class="ac-tabs" role="group" aria-label="Filter records">' + ['All', 'Processing', 'Completed'].map(item =>
-    button('ac-records-filter', item, item, 'ac-tab', 'aria-pressed="' + (filter === item) + '"')).join('') +
-    '</div>' + (items.length ? '<div class="ac-rows">' + items.map(item => recordSummary(ctx, item)).join('') + '</div>' :
-      notice(ctx, 'receipt', 'No matching transactions', 'Choose another status to see your records.'));
+function records(ctx) {
+  return ctx.state.loggedIn ? '<div class="tx-workspace"></div>' : locked(ctx);
 }
 
 function recordDetail(ctx, params) {
@@ -179,12 +180,7 @@ function recordDetail(ctx, params) {
 
 function account(ctx) {
   if (!ctx.state.loggedIn) return locked(ctx);
-  const state = ctx.state;
-  const [status, tone] = statusOf(state);
-  return '<div class="ac-identity"><span class="ac-avatar">' + ctx.icon('user', 25) + '</span><div><strong>' + esc(state.displayName) +
-    '</strong><small>Player SB-0216</small></div></div><dl class="ac-details">' + pair('Account type', 'Fictional profile') +
-    pair('Security', 'Demo session') + '</dl><div class="ac-rows">' + row(ctx, 'shield', 'Account verification', '', 'ac-open', 'verification',
-    '<span class="ac-tag ac-text-' + tone + '">' + status + '</span>') + '</div>';
+  return '<div class="account-settings"></div>';
 }
 
 function verification(ctx) {
@@ -251,15 +247,6 @@ function placeBet(ctx) {
   ctx.refresh();
 }
 
-function myBets(ctx) {
-  if (!ctx.state.loggedIn) return locked(ctx);
-  const bets = ctx.state.bets;
-  if (!bets.length) return notice(ctx, 'ticket', 'No bets yet', 'Your bets will appear here.');
-  return bets.map(bet => '<dl class="ac-details">' + pair(bet.category, bet.name) +
-    (bet.pick ? pair('Selection', bet.pick) : '') + pair('Stake', money(bet.stake)) +
-    pair('Status', bet.status) + (bet.status === 'Settled' ? pair('Payout', money(bet.payout)) : '') + '</dl>').join('');
-}
-
 function limits(ctx, params) {
   if (!ctx.state.loggedIn) return locked(ctx);
   const current = ctx.state.limits.daily;
@@ -278,14 +265,6 @@ function rewards(ctx) {
   return '<div class="ac-rows">' + row(ctx, 'sparkles', 'Arcade Pass', 'Collection badge', 'ac-open', 'rewardDetail') + '</div>';
 }
 
-function vip(ctx) {
-  if (!ctx.state.loggedIn) return locked(ctx);
-  if (!ctx.state.vip) return notice(ctx, 'lock', 'VIP access unavailable', 'This profile has no active VIP membership.');
-  return '<div class="ac-balance"><span>' + ctx.icon('trophy', 19) + 'Legacy membership</span><strong>Emerald</strong></div>' +
-    '<dl class="ac-details">' + pair('Membership', 'Active') + pair('Benefit', 'Member support') + '</dl><div class="ac-rows">' +
-    row(ctx, 'headphones', 'Member support', '', 'ac-help', 'Membership') + '</div>';
-}
-
 function preview(ctx) {
   const s = ctx.state;
   const choices = scenarioOptions.map(({id, title, detail}) => button('ac-scenario', id,
@@ -293,6 +272,7 @@ function preview(ctx) {
     '<span class="ac-radio">' + (s.scenario === id ? ctx.icon('check', 14) : '') + '</span>', 'ac-row ac-option',
     'aria-pressed="' + (s.scenario === id) + '"')).join('');
   return '<p class="ac-caption">Switch fictional profiles or change the available sections on this device.</p>' +
+    '<button class="ac-secondary" data-action="open" data-value="vip-samples">VIP Club samples</button>' +
     '<button class="ac-secondary" data-action="sample-picker">Casino win samples</button>' +
     previewEvents(ctx) +
     '<fieldset class="ac-fieldset"><legend>Player profile</legend><div class="ac-rows">' + choices + '</div></fieldset>' +
@@ -326,14 +306,13 @@ function previewEvents(ctx) {
 
 export function renderAccount(type, params = {}, ctx) {
   const render = {
-    wallet, records, record: recordDetail, account, verification, limits, rewards, vip, preview,
-    'my-bets': myBets, 'bet-slip': betSlip,
+    wallet, records, record: recordDetail, account, verification, limits, rewards, preview,
+    'my-bets': (c, p) => c.state.loggedIn ? renderMyBets(c, p) : locked(c),
+    'my-bet-details': (c, p) => renderBetDetails(c, p.id), 'bet-slip': betSlip,
     deposit: (c, p) => wallet(c, {...p, kind:p.kind || 'Deposit'}), withdraw: (c, p) => wallet(c, {...p, kind:p.kind || 'Withdrawal'}),
     rewardDetail: c => c.state.loggedIn ? notice(c, 'sparkles', 'Arcade Pass', 'A collection badge in this fictional profile. It has no cash value.') : locked(c),
-    login: c => notice(c, 'user', 'Demo player', 'Continue as Axing to explore the local profile and sample wallet.') +
-      button('ac-login', '', 'Log in as Axing'),
-    logout: c => notice(c, 'log-in', 'Leave this profile?', 'You can still browse the casino and open public help as a guest.') +
-      button('ac-logout', '', 'Log out') + button('ac-back', '', 'Stay signed in', 'ac-secondary'),
+    logout: () => '<div class="ac-two">' +
+      button('ac-back', '', 'Cancel', 'ac-secondary') + button('ac-logout', '', 'Log Out', 'ac-primary ac-danger') + '</div>',
   }[type];
   return render ? '<div class="ac-pane">' + render(ctx, params) + '</div>' : '';
 }
@@ -397,9 +376,7 @@ export function accountAction(action, value, ctx, control) {
       }
       break;
     case 'ac-amount': if (cashSteps.includes(Number(value))) ctx.updateOverlay({amount: Number(value)}); break;
-    case 'ac-records-filter': ctx.updateOverlay({filter: value}); break;
     case 'ac-submit': submitTransfer(ctx, value); break;
-    case 'ac-sports-slip': ctx.open(ctx.state.loggedIn ? 'bet-slip' : 'login', {category:'Sports'}); break;
     case 'ac-bet-side': if (sportsSides.includes(value)) ctx.updateOverlay({pick:value}); break;
     case 'ac-bet-stake': if (stakes.includes(Number(value))) ctx.updateOverlay({stake:Number(value)}); break;
     case 'ac-place-bet': placeBet(ctx); break;
@@ -429,8 +406,15 @@ export function accountAction(action, value, ctx, control) {
     case 'ac-clock-set':
     case 'ac-clock-reset': {
       const input = control.closest('fieldset').querySelector('input');
-      const timestamp = Date.parse(input.value + ':00+08:00');
-      if (action === 'ac-clock-set' && !Number.isFinite(timestamp)) { input.focus(); break; }
+      const timestamp = action === 'ac-clock-set' ? Date.parse(input.value + ':00+08:00') : Date.now();
+      if (!Number.isFinite(timestamp)) { input.focus(); break; }
+      const sampleTime = vipPreviewNow();
+      if (sampleTime != null && timestamp < sampleTime) {
+        input.setCustomValidity('Choose a later time, or restart this scenario in VIP Club samples.');
+        input.reportValidity();
+        break;
+      }
+      input.setCustomValidity('');
       setRewardClock(action === 'ac-clock-set' ? timestamp : null);
       syncRewards(ctx.state);
       ctx.refresh();
@@ -445,8 +429,7 @@ export function accountAction(action, value, ctx, control) {
         ctx.updateOverlay({saved: true, draft: Number(value)});
       }
       break;
-    case 'ac-login': ctx.selectScenario('recent'); ctx.close(); break;
-    case 'ac-logout': ctx.selectScenario('guest'); ctx.close(); break;
+    case 'ac-logout': ctx.selectScenario('guest'); ctx.navigate('home'); break;
     case 'ac-scenario': if (ctx.state.scenario !== value && scenarioOptions.some(item => item.id === value)) ctx.selectScenario(value); break;
     case 'ac-sports-toggle': ctx.updateSettings({sportsEnabled: !ctx.state.sportsEnabled}); break;
     case 'ac-category-toggle': {
@@ -461,6 +444,7 @@ export function accountAction(action, value, ctx, control) {
 }
 
 export function accountInput(input, ctx) {
+  if (input.id === 'preview-clock') { input.setCustomValidity(''); return true; }
   if (input.id !== 'wallet-amount') return false;
   const pane = input.closest('.ac-pane');
   const submit = pane.querySelector('[data-action="ac-submit"]');

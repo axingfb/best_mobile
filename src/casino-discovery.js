@@ -1,3 +1,4 @@
+import {showMore} from './pagination.js';
 import {renderCasinoActivity} from './casino-activity.js';
 import {backButton} from './back-button.js';
 import {enabledGames, getProvider, recommendedIds} from './catalog.js';
@@ -117,7 +118,7 @@ function lobby(ctx) {
     if (!items.length) return '';
     const order = category === 'S Bet Picks' ? 'Recommended' : defaultFilters(category).sort;
     return gameRail(ctx, {
-      id: 'shelf-' + category.toLowerCase().replaceAll(' ', '-'), title: category,
+      id: 'shelf-' + category.toLowerCase().replaceAll(' ', '-'), title: category, linkTitle: category !== 'Slots',
       items: sorted(items, order, category), eager: category === 'Slots', viewAll: category,
     });
   }).filter(Boolean);
@@ -141,7 +142,7 @@ function cardList(ctx, list, limit, search) {
   const visible = list.slice(0, limit);
   return `<div class="game-grid${search ? ' search-result-list' : ''}">${visible.map((item, index) =>
     gameCard(item, {eager: index < 6, search})).join('')}</div>
-    ${visible.length < list.length ? `<div class="catalog-more"><button type="button" data-action="casino-more">Show More (${visible.length}/${list.length})</button></div>` : ''}`;
+    ${showMore('casino-more', visible.length, list.length)}`;
 }
 function empty(ctx, search, scope) {
   const widen = search && scope !== 'all';

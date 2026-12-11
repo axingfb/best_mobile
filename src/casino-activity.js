@@ -1,4 +1,5 @@
 import {escapeText} from './html.js';
+import {showMore} from './pagination.js';
 import { icon } from './frame.js';
 
 const players = [
@@ -60,13 +61,6 @@ const past = [
 function choice(action, value, active, label = value) {
   return `<button type="button" data-action="${action}" data-value="${value}" aria-pressed="${value === active}">${label}</button>`;
 }
-function pager(action, page, count) {
-  const make = (label, target, disabled, currentPage = false) =>
-    `<button type="button" data-action="${action}" data-value="${target}"${disabled ? ' disabled' : ''}${currentPage ? ' aria-current="page"' : ''}>${label}</button>`;
-  const first = Math.max(1, Math.min(page - 1, count - 2));
-  const pages = Array.from({length:Math.min(3,count)}, (_, i) => first + i);
-  return `<nav class="ca-pager" aria-label="Pagination">${make('First',1,page === 1)}${pages.map(i => make(i,i,false,i === page)).join('')}${make('Last',count,page === count)}</nav>`;
-}
 function clockParts(deadline) {
   const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
   if (!remaining) return [];
@@ -79,7 +73,7 @@ function countdown(deadline) {
   return values.map((value, index) => `<span><b>${value}</b><small>${['Days','Hrs','Min','Sec'][index]}</small></span>`).join('');
 }
 function rankTable(event, page) {
-  const rows = event.rows.slice((page - 1) * leaderboardSize, page * leaderboardSize);
+  const rows = event.rows.slice(0, page * leaderboardSize);
   const ended = event.end <= Date.now();
   return `<table class="ca-ranks" aria-label="${event.name} rankings"><thead><tr><th>User</th><th>Wagered</th><th>Prize</th></tr></thead>
     <tbody>${rows.map(row => `<tr><td><span class="ca-place" data-rank="${row.rank}">${row.rank}</span> ${escapeText(row.player)}</td>
@@ -95,7 +89,7 @@ function currentBoard(ctx) {
   return `<div class="ca-prize" data-event-id="${event.id}">
     <div class="ca-pool"><span>Prize Pool</span><strong>${peso(event.pool)}</strong></div>
     <div class="ca-clock" role="timer" aria-label="Time remaining" data-deadline="${event.end}">${countdown(event.end)}</div>
-  </div>${ctx.state.loggedIn ? `<p class="ca-your-wager">Your wagered amount <strong>${peso(wagered)}</strong></p>` : ''}${rankTable(event,activity.page)}${pager('activity-board-page',activity.page,Math.ceil(event.rows.length / leaderboardSize))}`;
+  </div>${ctx.state.loggedIn ? `<p class="ca-your-wager">Your wagered amount <strong>${peso(wagered)}</strong></p>` : ''}${rankTable(event,activity.page)}${showMore('activity-board-page', activity.page * leaderboardSize, event.rows.length, activity.page + 1)}`;
 }
 export function renderCasinoActivity(ctx) {
   return `<div class="casino-activity" data-casino-activity>
@@ -110,12 +104,12 @@ function tournamentHistory(params) {
   const period = params.period || 'Daily';
   const filtered = past.filter(event => event.period === period);
   const page = params.page || 1;
-  const list = filtered.slice((page - 1) * historySize,page * historySize);
+  const list = filtered.slice(0,page * historySize);
   return `<div class="ca-history"><div class="ca-history-periods" role="group" aria-label="History period">${periods.map(group => choice('activity-history-period',group,period)).join('')}</div>
     ${list.length ? `<div class="ca-history-list">${list.map(event => `<article class="ca-history-entry"><div><h3>${event.name}</h3><time>${dateLabel.format(event.end - 1)}</time></div>
     <div class="ca-history-pool"><small>Prize Pool</small><strong>${peso(event.pool)}</strong></div>
     <button type="button" data-action="activity-result" data-value="${event.id}" aria-label="View ${event.name} results, ${dateLabel.format(event.end - 1)}">View results ${icon('chevron-right',16)}</button></article>`).join('')}</div>
-    ${pager('activity-history-page',page,Math.ceil(filtered.length / historySize))}` : '<p class="ca-empty">No completed tournaments for this period.</p>'}</div>`;
+    ${showMore('activity-history-page', list.length, filtered.length, page + 1)}` : '<p class="ca-empty">No completed tournaments for this period.</p>'}</div>`;
 }
 function tournamentResult(params) {
   const event = past.find(item => item.id === params.id);
@@ -123,7 +117,7 @@ function tournamentResult(params) {
   const page = params.page || 1;
   return `<div class="ca-result" data-event-id="${event.id}"><div class="ca-result-summary"><div><h3>${event.name}</h3><time>${dateLabel.format(event.end - 1)}</time></div>
     <div class="ca-history-pool"><small>Prize Pool</small><strong>${peso(event.pool)}</strong></div></div>
-    ${rankTable(event,page)}${pager('activity-result-page',page,Math.ceil(event.rows.length / leaderboardSize))}</div>`;
+    ${rankTable(event,page)}${showMore('activity-result-page', page * leaderboardSize, event.rows.length, page + 1)}</div>`;
 }
 export function activityOverlay(type, params) {
   if (type === 'casino-history') return {title:'Leaderboard History',body:tournamentHistory(params)};
@@ -147,7 +141,7 @@ export function activityAction(action, value, ctx) {
       }
       const standing = document.querySelector('.ca-standing');
       standing.innerHTML = currentBoard(ctx);
-      if (action === 'activity-board-page') standing.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+      if (action === 'activity-board-page') standing.querySelector('[data-action="activity-board-page"]')?.focus({preventScroll:true});
       return true;
     }
     case 'activity-history': ctx.open('casino-history',{period:activity.period,page:1}); return true;

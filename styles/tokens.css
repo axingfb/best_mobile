@@ -1,4 +1,5 @@
 :root {
+  --startup-fade: 160ms;
   color-scheme: dark;
   --bg: #0f141c; --surface: #171f2b; --panel: #222d3b; --control: #2b394a; --input: #131b26;
   --text: #f4f7fa; --muted: #b9c6d3; --accent: #77d8c5; --accent-ink: #102021;
