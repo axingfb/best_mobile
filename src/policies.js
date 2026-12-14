@@ -36,7 +36,7 @@ export function renderPolicy(ctx, page) {
   return `<div class="policy-page">
     <nav class="policy-switcher" aria-label="Policies">${Object.keys(policies).map(key => policyLink(key, key === page)).join('')}</nav>
     <article class="policy-document" aria-labelledby="policy-title">
-      <header>
+      <header class="page-heading">
         <h1 id="policy-title">${esc(document.title)}</h1>
       </header>
       ${document.intro ? `<p class="policy-intro">${inlineText(document.intro)}</p>` : ''}

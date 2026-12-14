@@ -1,4 +1,3 @@
-import {backButton} from './back-button.js';
 import { escapeText as esc, formatPesos as peso } from './html.js';
 import { promoTimeZone } from './promo-data.js';
 
@@ -30,11 +29,8 @@ function actionButton(action, value, label, primary = false, accessibleLabel = '
     data-action="${action}"${dataValue}${accessible}>${esc(label)}</button>`;
 }
 
-function pageHeading(ctx, title) {
-  return `<header class="sports-collection-head">
-    ${backButton(ctx.icon)}
-    <h1>${title}</h1>
-  </header>`;
+function pageHeading(title) {
+  return `<header class="page-heading"><h1>${title}</h1></header>`;
 }
 
 function tabs(labels, active, action, name) {
@@ -45,7 +41,7 @@ function tabs(labels, active, action, name) {
 }
 
 function guest(ctx, title, message) {
-  return `<article class="wrap lobby-page reward-page">${pageHeading(ctx, title)}
+  return `<article class="wrap lobby-page reward-page">${pageHeading(title)}
     <div class="reward-empty">${ctx.icon('lock', 28)}<p>${message}</p>
       ${actionButton('open', 'login', 'Log in', true)}</div>
   </article>`;
@@ -109,7 +105,7 @@ export function renderTasks(ctx) {
   if (!ctx.state.loggedIn) return guest(ctx, 'Tasks', 'Log in to see your tasks.');
   const group = ctx.pageParams.tab === 'daily' ? 'daily' : 'starter';
   const tasks = ctx.state.rewardView.tasks.filter(task => task.group === group);
-  return `<article class="wrap lobby-page reward-page">${pageHeading(ctx, 'Tasks')}
+  return `<article class="wrap lobby-page reward-page">${pageHeading('Tasks')}
     ${tabs(taskTabs, group, 'task-tab', 'Task frequency')}
     <ul class="reward-list task-list" aria-label="${taskTabs[group]}">${tasks.map(task => taskCard(ctx, task)).join('')}</ul>
   </article>`;
@@ -159,7 +155,7 @@ export function renderRewards(ctx, retainedClaims) {
     records.push(...ctx.state.rewardView.records.filter(record => record.status === 'claimed' && retainedClaims.has(record.id)));
     records.sort((a, b) => b.earnedAt - a.earnedAt || a.id.localeCompare(b.id));
   }
-  return `<article class="wrap lobby-page reward-page">${pageHeading(ctx, 'Rewards')}
+  return `<article class="wrap lobby-page reward-page">${pageHeading('Rewards')}
     ${tabs(rewardTabs, tab, 'reward-tab', 'Reward status')}
     ${records.length ? `<ul class="reward-list task-list" aria-label="${rewardTabs[tab]}">${records.map(record => recordCard(ctx, record, tab === 'pending' && retainedClaims.has(record.id))).join('')}</ul>`
       : scheduled.length ? '' : `<div class="reward-empty" role="status">${ctx.icon('gift', 32)}<p>${emptyLabels[tab]}</p></div>`}

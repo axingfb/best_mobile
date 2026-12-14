@@ -7,7 +7,6 @@
 .vip-tone-none { --tier-color:#85929e; }
 .vip-tier-tag { display:inline-block; padding:5px 10px; border-radius:99px; background:var(--tier-color); color:#111820; font-size:14px; line-height:1.25; font-weight:650; }
 
-.vip-header { margin-bottom: 14px; }
 .vip-page .vip-link { min-width: var(--tap); min-height: var(--tap); color: var(--accent); font-size: 14px; font-weight: 650; }
 .vip-card { padding:15px; border:1px solid var(--border-strong); border-radius:var(--radius); background:var(--input); }
 .vip-card h2 { margin-bottom:14px; }

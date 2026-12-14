@@ -1,7 +1,11 @@
 import {copyBetId, renderBetType} from './my-bets.js';
 import {backButton} from './back-button.js';
 import {mountTransactions} from './transactions.js';
+import {inboxKey, passwordChanged, syncInbox} from './inbox-model.js';
+import {inboxCategory, mountInbox, renderInbox} from './inbox.js';
 import {showToast} from './toast.js';
+import {newVerification, kycPreviewStatus, discardDraft, releasePhotos} from './kyc-model.js';
+import {mountKycPicker} from './kyc-picker.js';
 import {mountAccountSettings} from './account-settings.js';
 import {getAccount, maskPhone, returningPhone} from './auth-model.js';
 import {mountAuth} from './auth-ui.js';
@@ -13,7 +17,7 @@ import {getPromotion} from './promo-data.js';
 import {claimFreeSpins, mountFreeSpinClaim} from './promos.js';
 import {mountSportsbook} from './sportsbook.js';
 import {games, getGame, categoryNames} from './catalog.js';
-import {initialCasino, categoryTabs, casinoScope, casinoSearchScopes, casinoSearchResults, casinoAction, renderCasinoFilters, revealCasinoCategory} from './casino-discovery.js';
+import {personalCollections, initialCasino, categoryTabs, casinoScope, casinoSearchResults, casinoAction, renderCasinoFilters, revealCasinoCategory} from './casino-discovery.js';
 import {jackpotBanner} from './jackpot-banner.js';
 import {renderWinSamples, runWinSample} from './win-samples.js';
 import {mountLatestWins, startCasinoFeed, subscribeCasinoWins, setCasinoFeedAuto, isCasinoFeedAuto} from './casino-wins.js';
@@ -56,29 +60,44 @@ function savedScenario() {
 function rememberScenario(id) {
   try { sessionStorage.setItem(scenarioKey, id); } catch { /* The profile remains active in this tab. */ }
 }
+function gameLibraryKey(player) {
+  return 'sbet:game-library:' + (player.ledgerAccount || player.scenario);
+}
 function playerState(id, account = null) {
   const fixture = createScenario(account?.scenario || id, account?.scenario === 'new-player' ? [] : undefined);
   const profile = account || (fixture.scenario === 'recent' ? getAccount(returningPhone) : null);
-  return {
-    ...fixture, identity:account?.phone || fixture.scenario, accountPhone:profile?.phone || '',
+  const player = {
+    ...fixture, kyc:newVerification(fixture.scenario, previewParams.get('kyc')), identity:account?.phone || fixture.scenario, accountPhone:profile?.phone || '',
     ledgerAccount:account?.scenario === 'new-player' ? account.memberId : null,
     ...(profile && {memberId:profile.memberId, displayName:profile.displayName, maskedPhone:maskPhone(profile.phone),
       passwordsSet:{...fixture.passwordsSet, login:profile.hasPassword}}),
   };
+  if (player.loggedIn) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(gameLibraryKey(player)));
+      for (const key of ['favorites','historyIds']) {
+        if (Array.isArray(saved?.[key])) player[key] = [...new Set(saved[key].filter(getGame))];
+      }
+    } catch { /* Use the preview profile when storage is unavailable. */ }
+  }
+  return player;
 }
 const savedIdentity = savedScenario();
 const previewScenario = previewParams.get('scenario');
 const restoredAccount = !previewScenario && savedIdentity?.startsWith('+') ? getAccount(savedIdentity) : null;
 const initialScenario = loginRequested || savedIdentity?.startsWith('+') ? 'guest' : (savedIdentity || 'recent');
+// A direct KYC preview can use a demo profile without overwriting a signed-out session.
+const guestKycPreview = !previewScenario && !restoredAccount && !loginRequested && initialScenario === 'guest'
+  && previewParams.get('personal') === 'account' && !!kycPreviewStatus(previewParams.get('kyc'));
 const state = {
-  ...playerState(previewScenario || initialScenario, restoredAccount),
+  ...playerState(guestKycPreview ? 'recent' : previewScenario || initialScenario, restoredAccount),
   page: 'home', accountRevision: 0,
   categories: [...categoryNames], sportsEnabled: true, casino: initialCasino(),
 };
 activateVipClock(state.scenario);
 const visit = crypto.randomUUID();
 let serial = 0, route, pendingNavigation, traversing = false;
-let rewardTimer;
+let rewardTimer, nextChangeAt;
 let authController, authRoot;
 const retainedClaims = new Map();
 const rewardTabs = {tasks:['starter','daily'], rewards:['pending','claimed','expired']};
@@ -89,7 +108,7 @@ const personalPages = {
   verification:'verification', limits:'betting-limits',
 };
 const isPersonalPage = page => Object.hasOwn(personalPages, page);
-const isAccountPage = page => isPersonalPage(page) || isRewardPage(page) || page === 'vip';
+const isAccountPage = page => isPersonalPage(page) || isRewardPage(page) || page === 'vip' || page === 'inbox';
 function rewardTab(page, name) {
   return rewardTabs[page].includes(name) ? name : rewardTabs[page][0];
 }
@@ -99,13 +118,18 @@ const views = new Map(), pagePositions = new Map();
 const isTextField = el => el?.matches('input:not([type=button]),textarea,[contenteditable=true]');
 const nav = floatingNav(main, dockEl, () => !!route?.type || isTextField(document.activeElement) || (keyboardMode && dockEl.contains(document.activeElement)));
 const isCatalog = page => page === 'casino' || page === 'casino-directory';
-const homeCollections = ['Recently Played', 'Recommended for You', 'Featured Slots', 'Popular Sports Events'];
-const otherCollections = ['Providers', 'S Bet Picks', ...homeCollections];
+const homeCollections = ['Trending Games', 'Recommended for You', 'Popular Sports Events'];
+const otherCollections = ['Providers', 'S Bet Picks', 'Featured Slots', ...personalCollections, ...homeCollections];
 const titles = {...pageNames, 'sports-collection':'Popular Sports Events', 'casino-directory':'Game directory', game: 'Game details', 'game-session': 'Game'};
 const ctx = {
   state, icon, navigate, open, back, close, refresh, browseSlots, selectScenario, updateLocal,
   updateSettings, updateCasino, updateOverlay, toggleFavorite, openCategory, openCollection, openProvider,
   openGame, startGame, updatePageParams, openPersonalStep, getSearch, applyCasinoFilters,
+  onPasswordChange(kind) {
+    passwordChanged(state, kind);
+    scheduleRewards();
+    headerEl.innerHTML = header(state);
+  },
   get params() { return route.type ? route.params : route.pageParams; },
   get pageParams() { return route.pageParams; },
   get personalStep() { return route.personalStep; },
@@ -132,7 +156,7 @@ function captureBase() {
   const rail = Object.fromEntries([...main.querySelectorAll('[data-scroll-key]')].map(el => [el.dataset.scrollKey, el.scrollLeft]));
   return {
     ...getSearch(), top: main.scrollTop, rail, compact: nav.compact, bannerIndex: homeCarousel?.index,
-    focus: route.type ? views.get(route.baseKey)?.focus : focusSelector(base),
+    focus: route.type ? views.get(route.stepKey ?? route.baseKey)?.focus : focusSelector(base),
     directory: state.page === 'casino-directory',
     casino: isCatalog(state.page) ? {...state.casino} : undefined,
   };
@@ -147,10 +171,10 @@ function save() {
     return;
   }
   const view = captureBase();
-  views.set(route.baseKey, view);
+  views.set(route.stepKey ?? route.baseKey, view);
   if (route.page === route.tab || route.page === 'home') pagePositions.set(route.page, view);
   // Keep the reading or list position on its history entry across reloads.
-  if ((['promos', 'faq'].includes(route.page) || isPolicyPage(route.page)) && history.state?.visit === visit && history.state.key === route.key) {
+  if ((['promos', 'faq', 'inbox'].includes(route.page) || isPolicyPage(route.page)) && history.state?.visit === visit && history.state.key === route.key) {
     history.replaceState({...route, listView:{top:view.top, focus:view.focus, compact:view.compact, rail:view.rail}}, '');
   }
 }
@@ -175,7 +199,7 @@ function updateQuery(loading = true) {
   const render = () => {
     showResults(true);
     const params = {query, scope: searchScope};
-    panel.innerHTML = casino ? casinoSearchScopes(ctx, searchScope) + casinoSearchResults(ctx, params) : searchResults(ctx, params);
+    panel.innerHTML = casino ? casinoSearchResults(ctx, params) : searchResults(ctx, params);
     observeCardLabels(main);
   };
   if (casino || !loading) { render(); return; }
@@ -205,7 +229,7 @@ function renderBase(view, baseChanged) {
     const title = accountTitle(route.page);
     const betType = route.page === 'my-bets' && state.loggedIn ? renderBetType(icon, route.pageParams.betType) : '';
     main.innerHTML = `<article class="wrap personal-page${route.page === 'records' ? ' tx-page' : ''}">
-      <header class="sports-collection-head personal-page-head">${backButton(icon)}<h1 id="personal-title">${title}</h1>${betType}</header>
+      <header class="page-heading personal-page-head">${['verification','limits'].includes(route.page) ? backButton(icon) : ''}<h1 id="personal-title">${title}</h1>${betType}</header>
       ${renderAccount(route.page, route.pageParams, ctx)}
     </article>`;
     main.querySelector('.personal-page').dataset.revision = String(state.accountRevision);
@@ -218,6 +242,7 @@ function renderBase(view, baseChanged) {
   else if (route.page === 'game-session') main.innerHTML = renderGameSession(ctx, route.pageParams);
   else if (route.page === 'tasks') main.innerHTML = renderTasks(ctx);
   else if (route.page === 'rewards') main.innerHTML = renderRewards(ctx, retainedClaims);
+  else if (route.page === 'inbox') main.innerHTML = renderInbox(ctx);
   else if (route.page === 'vip') {
     main.innerHTML = renderVip(ctx, retainedClaims);
     if (previewParams.has('preview')) main.querySelector('.vip-page').insertAdjacentHTML('beforeend',
@@ -239,7 +264,7 @@ function renderBase(view, baseChanged) {
   unmountLatest = mountLatestWins(main);
   const promoTitle = route.page === 'promo-games' ? 'Eligible Games · ' + promo.title : promo?.title;
   const title = getFaqGuide(route.pageParams.guideId)?.title || getGame(route.pageParams.id)?.name || promoTitle
-    || route.pageParams.provider || route.pageParams.category || (isPersonalPage(route.page) ? accountTitle(route.page) : titles[route.page]);
+    || route.pageParams.provider || (route.page !== 'inbox' && route.pageParams.category) || (isPersonalPage(route.page) ? accountTitle(route.page) : titles[route.page]);
   main.setAttribute('aria-label', title);
   headerEl.innerHTML = header(state);
   document.title = 'S Bet · ' + title;
@@ -271,11 +296,21 @@ function renderOverlay() {
     authRoot = route.authRoot;
     authController = mountAuth(overlay, {
       onAuthenticated: signInAccount, onComplete: () => close(),
+      onPasswordReset: account => passwordChanged(playerState(account.scenario, account), 'login'),
       onClose: () => close(route.loginDepth - 1), onStep: authStepChanged,
     });
     return;
   }
   let html;
+  if (type === 'kyc-picker') {
+    const canPreview = params.photo && state.kyc.submission && main.querySelector('.kyc-approved');
+    if (!canPreview && (!state.kyc.draft || !main.querySelector('.kyc-form'))) { queueMicrotask(back); return; }
+    mountKycPicker(overlay, ctx, (field, value) => {
+      main.querySelector('.kyc-form')?.dispatchEvent(new CustomEvent('kycchoice', {detail:{field, value}}));
+      back();
+    });
+    return;
+  }
   if (type === 'menu') html = drawer(ctx);
   else if (type === 'support') html = renderSupport(ctx);
   else if (type === 'game-tools') {
@@ -310,9 +345,15 @@ function renderOverlay() {
 }
 function display(next, options = {}) {
   const old = route;
+  if (next.page === 'inbox' && !state.loggedIn && !next.type) {
+    next = pageRoute('home', null);
+    history.replaceState(next, '', routeURL(next));
+  }
+  if (old?.pageParams.fromInbox && old.page === 'account' && old.baseKey !== next.baseKey) discardDraft(state.kyc);
   const sameAuth = next.type === 'login' && authController && authRoot === next.authRoot;
   const baseChanged = old?.baseKey !== next.baseKey;
-  const view = options.view || views.get(next.baseKey) || next.listView || {};
+  if (old && baseChanged && next.page === 'inbox') scheduleRewards();
+  const view = options.view || views.get(next.stepKey ?? next.baseKey) || next.listView || {};
   if (baseChanged) retainedClaims.clear();
   route = next;
   // A sample may have been changed in a sheet above this history entry.
@@ -337,6 +378,7 @@ function display(next, options = {}) {
     if (!old && !matchMedia('(prefers-reduced-motion: reduce)').matches) main.querySelector('[data-enter]')?.classList.add('first-entry');
     main.scrollTop = view.top || 0;
     main.querySelectorAll('[data-scroll-key]').forEach(el => { el.scrollLeft = view.rail?.[el.dataset.scrollKey] || 0; });
+    if (next.page === 'inbox') mountInbox(main, ctx, () => { headerEl.innerHTML = header(state); });
     if (next.page === 'casino') revealCasinoCategory(main);
     if (next.page === 'faq' && !next.pageParams.guideId) revealFaqTopic(main);
     if (next.page === 'vip') {
@@ -360,6 +402,10 @@ function display(next, options = {}) {
   } else if (old) setFocus((view.focus && base.querySelector(view.focus)) || main);
   if (!baseChanged && !next.type && old?.personalStep !== next.personalStep) {
     main.querySelector('.personal-page')?.dispatchEvent(new CustomEvent('personalstep', {detail:next.personalStep}));
+    if (next.page === 'account') {
+      main.scrollTop = view.top || 0;
+      nav.reset(!!view.compact);
+    }
   }
   if (!baseChanged && next.page === 'records' && !next.type && old?.type) {
     main.querySelector('.personal-page')?.dispatchEvent(new Event('personalrefresh'));
@@ -387,10 +433,17 @@ function routeURL(next) {
     url.searchParams.delete('view');
     url.searchParams.delete('game');
   }
-  for (const key of ['casino', 'category', 'provider', 'sports', 'promos', 'tasks', 'rewards', 'vip', 'faq', 'faqPage', 'policy', 'personal']) url.searchParams.delete(key);
+  for (const key of ['casino', 'category', 'provider', 'sports', 'promos', 'tasks', 'rewards', 'inbox', 'vip', 'faq', 'faqPage', 'policy', 'personal']) url.searchParams.delete(key);
   const {category, provider, promoId, id} = next.pageParams;
-  if (isPersonalPage(next.page)) url.searchParams.set('personal', personalPages[next.page]);
-  else if (isPolicyPage(next.page)) url.searchParams.set('policy', policySlugs[next.page]);
+  if (isPersonalPage(next.page)) {
+    url.searchParams.set('personal', personalPages[next.page]);
+    if (next.page === 'account' && url.searchParams.has('kyc')) {
+      const status = url.searchParams.get('kyc');
+      url.searchParams.delete('kyc');
+      url.searchParams.set('kyc', status);
+    }
+  } else if (isPolicyPage(next.page)) url.searchParams.set('policy', policySlugs[next.page]);
+  else if (next.page === 'inbox') url.searchParams.set('inbox', (category || 'All').toLowerCase());
   else if (next.page === 'vip') url.searchParams.set('vip', 'club');
   else if (next.page === 'faq') {
     const {guideId, topic, listPage} = next.pageParams;
@@ -420,6 +473,11 @@ function open(type, params = {}) {
   if (type === 'register' || (type === 'profile' && !state.loggedIn)) type = 'login';
   if (type === 'login' && (state.loggedIn || route.type === 'login')) return;
   if (isPersonalPage(type)) {
+    if (route.type === 'profile') {
+      afterOverlayClose(() => open(type, params));
+      return;
+    }
+    if (route.page === type && !route.personalStep && !route.type && !Object.keys(params).length) return;
     save();
     commit(pageRoute(type, null, params));
     return;
@@ -431,11 +489,14 @@ function open(type, params = {}) {
   commit(next);
 }
 function openPersonalStep(step) {
-  if (traversing || route.type || route.personalStep) return;
+  const nextKycStep = route.personalStep === 'kyc-documents' && step === 'kyc-information';
+  if (traversing || route.type || (route.personalStep && !nextKycStep)) return;
   save();
-  commit({...route, key:++serial, personalStep:step});
+  // Account steps reuse one mounted page but have independent scroll positions.
+  const key = ++serial;
+  commit({...route, key, stepKey:key, personalStep:step});
 }
-function back() {
+function back(entries = 1) {
   if (traversing) return;
   const {promoId, id} = route.pageParams;
   if (route.page === 'faq' && route.pageParams.guideId && !route.type && !route.fromApp) {
@@ -465,7 +526,7 @@ function back() {
     return;
   }
   if (route.key !== 1 || route.fromApp) {
-    save(); traversing = true; history.back();
+    save(); traversing = true; history.go(-entries);
   }
 }
 function close(toDepth = 0) {
@@ -495,6 +556,9 @@ function navigate(page, options = {}) {
     }
     if (page === 'home') { display(route, {redraw:true, view}); return; }
     if (!options.reset) return;
+    if (page === 'casino' && state.casino.category === options.casino?.category) return;
+    if (page === 'faq' && !route.pageParams.guideId) return;
+    if (page === 'sports' || page === 'promos') return;
   }
   const params = page === 'casino' ? {category:view.casino?.category || 'Slots'} : {};
   commit(pageRoute(page, tab, params), {view});
@@ -535,6 +599,19 @@ function openPromoPage(page, promoId) {
   save();
   commit(pageRoute(page, 'promos', params));
 }
+function openInboxAction(id) {
+  if (route.page !== 'inbox' || route.type || traversing || !state.loggedIn) return;
+  const action = state.inbox.find(item => item.id === id)?.action;
+  if (!action) return;
+  const {page, params} = action;
+  if (page === 'support' || page === 'records') return open(page, params);
+  if (page === 'promo-detail') return openPromoPage(page, params.promoId);
+  save();
+  if (page === 'account') {
+    const next = pageRoute('account', null, {accountTab:'Security', fromInbox:true});
+    commit({...next, personalStep:'kyc-documents'});
+  } else commit(pageRoute(page, null, params));
+}
 function startGame(params) {
   if (route.page !== 'game' || route.type || traversing) return;
   save();
@@ -546,10 +623,11 @@ function refresh() {
 }
 function scheduleRewards() {
   clearTimeout(rewardTimer);
-  syncRewards(state);
-  const next = state.rewardView.nextChangeAt;
-  if (state.loggedIn && Number.isFinite(next) && vipPreviewNow() == null) {
-    rewardTimer = setTimeout(refresh, Math.max(1, next - rewardNow() + 1));
+  const now = rewardNow();
+  syncRewards(state, now);
+  nextChangeAt = Math.min(state.rewardView.nextChangeAt ?? Infinity, syncInbox(state, now));
+  if (state.loggedIn && Number.isFinite(nextChangeAt) && vipPreviewNow() == null) {
+    rewardTimer = setTimeout(refresh, Math.max(1, nextChangeAt - rewardNow() + 1));
   }
 }
 function updateOverlay(patch, options = {}) {
@@ -564,10 +642,18 @@ function updateOverlay(patch, options = {}) {
 }
 function updatePageParams(patch, options = {}) {
   route = {...route, pageParams:{...route.pageParams, ...patch}};
-  history.replaceState(route, '', (isRewardPage(route.page) || route.page === 'faq') ? routeURL(route) : location.href);
+  history.replaceState(route, '', (isRewardPage(route.page) || route.page === 'faq' || route.page === 'inbox') ? routeURL(route) : location.href);
   if (options.render !== false) refresh();
 }
-function updateLocal(patch) { Object.assign(state, patch); refresh(); }
+function updateLocal(patch) {
+  Object.assign(state, patch);
+  if (state.loggedIn && (patch.favorites || patch.historyIds)) {
+    const {favorites, historyIds} = state;
+    try { sessionStorage.setItem(gameLibraryKey(state), JSON.stringify({favorites, historyIds})); }
+    catch { /* In-memory changes remain available until reload. */ }
+  }
+  refresh();
+}
 function updateCasino(patch) { Object.assign(state.casino, patch); refresh(); }
 function applyCasinoFilters(patch) {
   Object.assign(state.casino, patch, {limit:28, searchLimit:28});
@@ -587,12 +673,12 @@ function updateSettings(patch) {
 }
 function changePlayer(player) {
   retainedClaims.clear();
+  discardDraft(state.kyc);
+  releasePhotos(state.kyc.submission?.photos);
   Object.assign(state, player);
   activateVipClock(state.scenario);
   rememberScenario(state.identity);
   state.accountRevision++;
-  state.casino.favoritesOnly = false;
-  for (const view of views.values()) if (view.casino) view.casino.favoritesOnly = false;
   refresh();
 }
 function selectScenario(id) { changePlayer(playerState(id)); }
@@ -607,8 +693,8 @@ function toggleFavorite(id) {
   if (!getGame(id)) return;
   if (!state.loggedIn) { open('login'); return; }
   const had = state.favorites.includes(id);
-  state.favorites = had ? state.favorites.filter(item => item !== id) : [...state.favorites, id];
-  refresh();
+  const favorites = had ? state.favorites.filter(item => item !== id) : [id, ...state.favorites];
+  updateLocal({favorites});
   document.querySelector('#announce').textContent = had ? 'Removed from favorites' : 'Added to favorites';
 }
 
@@ -696,6 +782,7 @@ document.addEventListener('click', event => {
     case 'page-scope': searchScope = value; state.casino.searchLimit = 28; updateQuery(); break;
     case 'logo': navigate('home', {reset:true}); break;
     case 'nav': navigate(value); break;
+    case 'inbox-action': openInboxAction(value); break;
     case 'menu-faq': navigate('faq', {reset:true, tab:null}); break;
     case 'faq-more': updatePageParams({listPage:Number(value)}); break;
     case 'faq-link': {
@@ -790,7 +877,7 @@ document.addEventListener('click', event => {
     case 'menu-toggle': {
       const expanded = !ctx.params[value];
       updateOverlay({[value]:expanded}, {render:false});
-      document.getElementById(el.getAttribute('aria-controls')).inert = !expanded;
+      document.getElementById(el.getAttribute('aria-controls')).hidden = !expanded;
       el.setAttribute('aria-expanded', String(expanded));
       break;
     }
@@ -883,7 +970,19 @@ window.visualViewport?.addEventListener('scroll',syncViewport);
 syncViewport();
 history.scrollRestoration = 'manual';
 function entryRoute(params) {
+  if (params.has('inbox') && state.loggedIn) {
+    const category = inboxCategory(params.get('inbox'));
+    const next = pageRoute('inbox', null, {category});
+    const prior = history.state;
+    if (prior?.page === 'inbox' && (prior.pageParams.category || 'All') === category) {
+      next.pageParams.expanded = prior.pageParams.expanded;
+      next.fromApp = prior.fromApp;
+      next.listView = prior.listView;
+    }
+    return next;
+  }
   const personal = Object.keys(personalPages).find(page => personalPages[page] === params.get('personal'));
+  if (personal === 'account' && params.has('kyc')) return pageRoute(personal, null, {accountTab:'Security'});
   if (personal) return pageRoute(personal, null);
   if (params.has('vip')) {
     const prior = history.state;
@@ -946,15 +1045,14 @@ function entryRoute(params) {
   const primary = categories.find(name => slug(name) === params.get('casino'));
   return primary ? pageRoute('casino', 'casino', {category:primary}) : pageRoute('home', null);
 }
-rememberScenario(state.identity);
+if (!guestKycPreview) rememberScenario(state.identity);
 scheduleRewards();
 window.addEventListener('storage', event => {
-  if (!event.key || event.key.startsWith(rewardAccountPrefix(state))
+  if (!event.key || event.key === inboxKey(state) || event.key.startsWith(rewardAccountPrefix(state))
     || event.key === vipClockPrefix + state.scenario) refresh();
 });
 function resumeRewards() {
-  const next = state.rewardView.nextChangeAt;
-  if (document.visibilityState === 'visible' && Number.isFinite(next) && rewardNow() >= next) refresh();
+  if (document.visibilityState === 'visible' && rewardNow() >= nextChangeAt) refresh();
 }
 document.addEventListener('visibilitychange', resumeRewards);
 window.addEventListener('pageshow', resumeRewards);
@@ -969,7 +1067,7 @@ subscribeCasinoWins(bet => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) jackpots.clear(); });
 window.addEventListener('pagehide', () => {
   jackpots.clear();
-  if (!route.type && isPolicyPage(route.page)) save();
+  if (!route.type && (isPolicyPage(route.page) || route.page === 'inbox')) save();
 });
 display(initial);
 startCasinoFeed();

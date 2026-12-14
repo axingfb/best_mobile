@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="mail" viewBox="0 0 24 24"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></symbol>
+  <symbol id="megaphone" viewBox="0 0 24 24"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></symbol>
   <symbol id="menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
   <symbol id="casino" viewBox="0 0 24 24"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></symbol>
   <symbol id="sports" viewBox="0 0 24 24"><path d="M11.1 7.1a16.55 16.55 0 0 1 10.9 4"/><path d="M12 12a12.6 12.6 0 0 1-8.7 5"/><path d="M16.8 13.6a16.55 16.55 0 0 1-9 7.5"/><path d="M20.7 17a12.8 12.8 0 0 0-8.7-5 13.3 13.3 0 0 1 0-10"/><path d="M6.3 3.8a16.55 16.55 0 0 0 1.9 11.5"/><circle cx="12" cy="12" r="10"/></symbol>
@@ -102,4 +104,10 @@
     <path d="m12 7 4.8 3.5-1.8 5.6H9l-1.8-5.6z" fill="currentColor" stroke="none"/>
     <path d="M12 7V2m4.8 8.5 4.7-1.6M15 16.1l3 4.1m-9-4.1L6 20.2m1.2-9.7L2.5 8.9"/>
   </symbol>
+  <symbol id="kyc-alert" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0L22 18a2 2 0 0 1-1.7 3H3.7A2 2 0 0 1 2 18zM12 9v4m0 4h.01"/></symbol>
+  <symbol id="kyc-id-front" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8.5" cy="10" r="2"/><path d="M5 16c0-4 7-4 7 0m2-7h5m-5 4h3"/></symbol>
+  <symbol id="kyc-id-back" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 8h20M2 11h20M6 15h5m5 0h2"/></symbol>
+  <symbol id="kyc-selfie" viewBox="0 0 24 24"><circle cx="10" cy="7" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2"/><rect x="12" y="13" width="10" height="8" rx="1.5"/><path d="M15 17h4"/></symbol>
+  <symbol id="kyc-passport" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="10" r="4"/><path d="M8 10h8M9 18h6M12 6q-3 4 0 8 3-4 0-8"/></symbol>
+  <symbol id="kyc-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
 </svg>

@@ -82,7 +82,7 @@ function card(ctx, promo, index) {
 
 export function renderPromosList(ctx, footerHTML = '') {
   return `<div class="wrap lobby-page secondary-page promotions-page">
-    <h1>Promos</h1>
+    <header class="page-heading"><h1>Promos</h1></header>
     <ul class="promos-list" role="list">${promotions.map((promo, index) => card(ctx, promo, index)).join('')}</ul>
     ${footerHTML}
   </div>`;
@@ -102,7 +102,7 @@ export function renderPromotion(ctx, id) {
   const end = new Date(promo.period.end + 'T23:59:59+08:00');
   const claimed = promo.action.name === 'promo-claim' && hasClaimedFreeSpins();
   return `<article class="wrap lobby-page promotion-detail" aria-labelledby="promotion-title">
-    <header class="promotion-heading">${backButton(ctx.icon)}<h1 id="promotion-title">${esc(promo.title)}</h1></header>
+    <header class="page-heading">${backButton(ctx.icon)}<h1 id="promotion-title">${esc(promo.title)}</h1></header>
     ${banner(promo, true)}
     <p class="promotion-period">${ctx.icon('calendar', 16)}<span>${periodFormat.formatRange(start, end)} · Philippine time</span></p>
     <ul class="promotion-rules" aria-label="Promotion details">${promo.rules.map(rule => `<li>${esc(rule)}</li>`).join('')}</ul>
@@ -115,8 +115,10 @@ export function renderPromoGames(ctx, id) {
   const promo = getPromotion(id);
   const games = promo.gameIds.map(getGame).filter(game => game && ctx.state.categories.includes(game.category));
   return `<article class="wrap lobby-page promotion-games">
-    ${backButton(ctx.icon, {label:'Back to ' + promo.title})}
-    <h1>Eligible Games</h1>
+    <header class="page-heading">
+      ${backButton(ctx.icon, {label:'Back to ' + promo.title})}
+      <h1>Eligible Games</h1>
+    </header>
     ${games.length
       ? `<div class="game-grid">${games.map((game, index) => gameCard(game, {eager: index < 6})).join('')}</div>`
       : '<p class="list-empty">No eligible games available.</p>'}

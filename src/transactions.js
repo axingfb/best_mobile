@@ -1,11 +1,13 @@
+import {setStepTitle} from './back-button.js';
 import {escapeText as esc} from './html.js';
+import {rewardNow} from './reward-ledger.js';
 import {showToast} from './toast.js';
 import {calendarBounds, dateRangeLabel, dayMs, manilaOffset, mountTransactionCalendar} from './transaction-calendar.js';
 
 const tabs = ['Deposits', 'Withdrawals', 'Bonuses', 'Other'];
 const statuses = {
   Deposits:['Completed','Processing','Cancelled'],
-  Withdrawals:['Under Review','Processing','Completed','Cancelled'],
+  Withdrawals:['Under Review','Processing','Completed','Cancelled','Failed','Rejected','Refunded'],
 };
 const types = {Bonuses:['Promotion','VIP','Task'], Other:['Manual Adjustment']};
 const sampleNow = Date.now();
@@ -17,20 +19,24 @@ const timestamp = new Intl.DateTimeFormat('en-PH', {
   dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Manila',
 });
 const legacyChannels = {'SB-0412':'GCash', 'SB-0408':'Maya', 'SB-0417':'GCash'};
-const statusTones = {Completed:'success', Processing:'pending', 'Under Review':'review', Cancelled:'danger'};
+const statusTones = {
+  Completed:'success', Processing:'pending', 'Under Review':'review', Cancelled:'danger',
+  Failed:'danger', Rejected:'danger', Refunded:'success',
+};
 
+// The last flag selects historical orders to feature in the demo inbox.
 const examples = [
-  ['Deposits','GCash',0.15,500,'Completed'],
+  ['Deposits','GCash',0.15,500,'Completed',true],
   ['Deposits','Maya',2,1000,'Processing'],
   ['Deposits','GCash',4,250,'Processing'],
   ['Deposits','QR Ph',5,500,'Cancelled'],
   ['Deposits','Maya',15,1600,'Completed'],
   ['Deposits','GCash',44,3000,'Completed'],
-  ['Deposits','Maya',94,1000,'Completed'],
+  ['Deposits','Maya',94,1000,'Completed',true],
   ['Deposits','GCash',720,2800,'Completed'],
   ['Withdrawals','Maya',0.25,600,'Under Review'],
   ['Withdrawals','GCash',1.5,350,'Processing'],
-  ['Withdrawals','Maya',3,700,'Completed'],
+  ['Withdrawals','Maya',3,700,'Completed',true],
   ['Withdrawals','QR Ph',5,400,'Cancelled'],
   ['Withdrawals','GCash',27,800,'Completed'],
   ['Withdrawals','Maya',38,1000,'Completed'],
@@ -40,21 +46,25 @@ const examples = [
   ['Bonuses','Task',4,80,3],
   ['Bonuses','Promotion',18,150],
   ['Bonuses','VIP',51,500],
-  ['Other','Manual Adjustment',0.35,500,5],
-  ['Other','Manual Adjustment',3.5,-200],
+  ['Other','Manual Adjustment',0.35,500,5,true],
+  ['Other','Manual Adjustment',3.5,-200,null,true],
   ['Other','Manual Adjustment',20,150],
   ['Other','Manual Adjustment',52,-75],
+  ['Withdrawals','GCash',0.65,1250,'Failed',true],
+  ['Withdrawals','Maya',4.5,650,'Rejected',true],
+  ['Withdrawals','GCash',11,900,'Refunded',true],
 ];
 
-function transactions(state) {
-  const samples = examples.map(([tab, label, daysAgo, amount, detail], index) => ({
+export function transactions(state, seedAt = state.inboxSeedAt ?? sampleNow) {
+  const samples = examples.map(([tab, label, daysAgo, amount, detail, notify], index) => ({
     id:`SB-F${(index + 1).toString(16).toUpperCase().padStart(7,'0')}`,
-    tab, label, amount, at:sampleNow - daysAgo * dayMs,
+    tab, label, amount, at:seedAt - daysAgo * dayMs, notify:notify && state.scenario !== 'new-player',
     ...(statuses[tab] ? {status:detail} : {multiplier:detail}),
   }));
   const transfers = state.records.map(record => ({
     ...record, id:record.id.replace(/^SB-(\w{4})$/, 'SB-0000$1'), label:record.channel || legacyChannels[record.id] || 'Unspecified',
     tab:record.kind === 'Withdrawal' ? 'Withdrawals' : 'Deposits',
+    notify:record.status === 'Completed' || (record.kind === 'Withdrawal' && ['Failed','Rejected','Refunded'].includes(record.status)),
   }));
   const bonuses = (state.rewardView?.records || [])
     .filter(record => record.status === 'claimed' && types.Bonuses.includes(record.sourceType))
@@ -63,7 +73,11 @@ function transactions(state) {
   return [...transfers, ...bonuses, ...samples].sort((a,b) => b.at - a.at);
 }
 
-function bonusOrderId(key) {
+export function transactionParams(orderId) {
+  return {transactions:{orderId}};
+}
+
+export function bonusOrderId(key) {
   let hash = 2166136261;
   for (const char of key) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
   return 'SB-E' + (hash & 0xfffffff).toString(16).toUpperCase().padStart(7, '0');
@@ -79,10 +93,11 @@ function field(label, name, options, value, icon) {
     </details>`;
 }
 
-function transactionCard(record, icon) {
+function transactionCard(record, icon, selected) {
   const signed = record.tab === 'Other' ? (record.amount < 0 ? '−' : '+') : '';
-  const direction = record.tab === 'Withdrawals' || record.amount < 0 ? 'debit' : 'credit';
-  return `<li class="tx-record">
+  const withdrawal = record.tab === 'Withdrawals' && record.status !== 'Refunded';
+  const direction = withdrawal || record.amount < 0 ? 'debit' : 'credit';
+  return `<li class="tx-record"${selected ? ' aria-current="true"' : ''}>
     <div class="tx-record-head"><strong>${esc(record.label)}</strong>
       <strong data-direction="${direction}">${signed}${currency.format(Math.abs(record.amount))}</strong></div>
     <div class="tx-record-meta"><time datetime="${new Date(record.at).toISOString()}">${timestamp.format(record.at)}</time>
@@ -96,9 +111,8 @@ function transactionCard(record, icon) {
 export function mountTransactions(root, ctx) {
   const page = root.closest('.personal-page');
   const heading = page.querySelector('h1');
-  const back = page.querySelector('.sbet-back');
   const scroller = page.closest('main');
-  const now = Date.now();
+  const now = rewardNow();
   const {earliest} = calendarBounds(now);
   let filters = {tab:tabs[0], label:'All', status:'All', time:'7', range:null, ...ctx.pageParams.transactions};
   let listTop = 0;
@@ -106,16 +120,22 @@ export function mountTransactions(root, ctx) {
   let appliedRange;
 
   function save(patch) {
-    filters = {...filters, ...patch};
+    filters = {...filters, orderId:null, ...patch};
     ctx.updatePageParams({transactions:filters}, {render:false});
   }
   function drawList(focus) {
     calendar = false;
-    heading.textContent = 'Transactions';
-    back.setAttribute('aria-label', 'Back');
+    setStepTitle(heading, ctx.icon, 'Transactions');
+    const records = transactions(ctx.state);
+    const linked = filters.orderId && records.find(item => item.id === filters.orderId);
+    if (linked) {
+      const {today} = calendarBounds(linked.at);
+      filters = {...filters, tab:linked.tab, time:'range', range:[today, today]};
+    }
     const {tab, label, status, time, range} = filters;
-    const items = transactions(ctx.state).filter(item =>
-      item.tab === tab && item.at >= earliest - manilaOffset && item.at <= Date.now());
+    const current = rewardNow();
+    const items = records.filter(item =>
+      item.tab === tab && item.at >= earliest - manilaOffset && item.at <= current);
     const labels = types[tab] || [...new Set(items.map(item => item.label))].sort();
     const options = (values, label) => [['All', 'All ' + label], ...values.map(value => [value,value])];
     const [start, end] = time === 'range' ? range : [now - Number(time) * dayMs, null];
@@ -123,6 +143,8 @@ export function mountTransactions(root, ctx) {
       (label === 'All' || item.label === label) &&
       (status === 'All' || item.status === status) &&
       (time === 'range' ? item.at >= start - manilaOffset && item.at < end + dayMs - manilaOffset : item.at >= start));
+    // Keep the linked order visible even on a day with several transactions.
+    if (linked) matches.sort((a, b) => Number(b === linked) - Number(a === linked));
     const timeOptions = [...presets, ['custom', time === 'range' ? dateRangeLabel(range) : 'Custom Range']];
     root.innerHTML = `<div class="tx-controls">
       <div class="tx-tabs" role="group" aria-label="Transaction categories">${tabs.map(name =>
@@ -133,7 +155,7 @@ export function mountTransactions(root, ctx) {
         ${field('Time','time',timeOptions,time,ctx.icon)}
       </div></div>
       <div class="tx-scroll tx-results" aria-label="${tab} transactions">
-        ${matches.length ? `<ul>${matches.map(item => transactionCard(item,ctx.icon)).join('')}</ul>`
+        ${matches.length ? `<ul>${matches.map(item => transactionCard(item,ctx.icon,item === linked)).join('')}</ul>`
           : '<p role="status">No transactions found</p>'}
       </div>`;
     if (focus) scroller.scrollTop = listTop;
@@ -144,8 +166,7 @@ export function mountTransactions(root, ctx) {
     listTop = scroller.scrollTop;
     scroller.scrollTop = 0;
     calendar = true;
-    heading.textContent = 'Select time range';
-    back.setAttribute('aria-label', 'Back to Transactions');
+    const back = setStepTitle(heading, ctx.icon, 'Select time range', 'Back to Transactions');
     mountTransactionCalendar(root, {
       now, range:filters.range, icon:ctx.icon,
       onApply:range => {

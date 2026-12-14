@@ -60,7 +60,7 @@ export const faqGuides = [
       {
         heading: 'Claim an available bonus',
         steps: [
-          'Log in and tap the gift icon at the top of the screen. You can also open Rewards from Menu.',
+          'Log in and choose Rewards from Menu. If you have rewards to claim, you can also open Inbox and tap the gift row.',
           'Open To Claim. Each reward shows its bonus amount, expiry time and any wagering requirement.',
           'Tap Claim on the reward you want. The bonus is added to your demo wallet.',
         ],
@@ -100,7 +100,7 @@ export const faqGuides = [
     id: 'save-favorite-games',
     topic: 'Casino',
     title: 'How do I save a favorite game?',
-    summary: 'Use the heart on a game page to save it, then find it with the Favorites filter.',
+    summary: 'Use the heart on a game page to save it, then find it in the Casino Lobby.',
     sections: [
       {
         heading: 'Save or remove a game',
@@ -111,9 +111,8 @@ export const faqGuides = [
       {
         heading: 'Find your favorites',
         steps: [
-          'Open Casino and choose the category that contains the game.',
-          'Tap Filters, select Favorites and tap Apply. The list shows the games you saved in that category.',
-          'To see the other games again, reopen Filters, turn off Favorites and tap Apply.',
+          'Open Casino and select Lobby.',
+          'Find Favorites and tap View All to see your saved games, newest first.',
         ],
       },
     ],

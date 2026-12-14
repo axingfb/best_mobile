@@ -76,6 +76,7 @@ function giveUpgrade(model, tier, at) {
 function monthReview(model, monthStart) {
   const index = tierIndex(model.tier);
   if (index > 0 && model.protectedMonth !== monthStart && model.monthlyXp < target(model.tier)) {
+    model.tierChanges.push({from:model.tier, to:vipTiers[index - 1].id, at:model.periods.monthly.end});
     model.tier = vipTiers[index - 1].id;
   }
   model.monthlyXp = 0;
@@ -124,6 +125,7 @@ export function settleVipBet(model, bet, at) {
   model.lifetimeXp = round(model.lifetimeXp + xp);
   model.monthlyXp = round(model.monthlyXp + xp);
 
+  const from = model.tier;
   const previousHigh = tierIndex(model.highestTier);
   for (const tier of vipTiers.slice(previousHigh + 1)) {
     if (model.lifetimeXp < tier.threshold) break;
@@ -137,6 +139,7 @@ export function settleVipBet(model, bet, at) {
     if (model.monthlyXp < target(tier.id)) break;
     model.tier = tier.id;
   }
+  if (from !== model.tier) model.tierChanges.push({from, to:model.tier, at});
 }
 
 export function vipSnapshot(model) {
@@ -155,7 +158,7 @@ export function vipSnapshot(model) {
     if (row.availableAt > model.now) nextChangeAt = Math.min(nextChangeAt, row.availableAt);
   }
   return {
-    tier: model.tier, highestTier: model.highestTier, nextTier: vipTiers[highest + 1]?.id || null,
+    tier: model.tier, tierChanges:model.tierChanges, highestTier: model.highestTier, nextTier: vipTiers[highest + 1]?.id || null,
     restoreTier, restoreTarget: target(restoreTier), maintenanceTarget: target(model.tier),
     lifetimeXp: model.lifetimeXp, monthlyXp: model.monthlyXp, protected: protectedNow,
     assessmentAt: (protectedNow ? periodFor('monthly', month.end).end : month.end) - 1,
@@ -179,7 +182,7 @@ export function createVipModel(scenario, openedAt) {
   const model = {
     ...account, highestTier: account.tier, protectedMonth: null, now: at,
     periods: Object.fromEntries(cycles.map(kind => [kind, periodFor(kind, at)])),
-    awards: new Map(), settlements: new Map(), betIds: new Set(),
+    awards: new Map(), settlements: new Map(), betIds: new Set(), tierChanges: [],
   };
   if (scenario === 'vip-release') {
     const bases = {cashback: 600, daily: 200, weekly: 600, halfMonth: 1400, monthly: 3200};

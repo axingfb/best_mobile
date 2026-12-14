@@ -1,7 +1,7 @@
 import {showMore} from './pagination.js';
 import {renderCasinoActivity} from './casino-activity.js';
 import {backButton} from './back-button.js';
-import {enabledGames, getProvider, recommendedIds} from './catalog.js';
+import {enabledGames, getProvider, providerMark, recommendedIds} from './catalog.js';
 import {providerShelf, providerIndex} from './provider-tiles.js';
 import {gameCard, gameRail} from './game-rail.js';
 import {renderLatestWins} from './casino-wins.js';
@@ -10,7 +10,8 @@ import {escapeText as esc} from './html.js';
 
 const batch = 28;
 const sorts = ['Most Popular', 'Newest', 'Recommended'];
-const shelves = ['Slots', 'Live Casino', 'Game Shows', 'Popular', 'Providers', 'S Bet Picks', 'New Releases'];
+export const personalCollections = ['Recently Played', 'Favorites'];
+const shelves = [...personalCollections, 'Slots', 'Live Casino', 'Game Shows', 'Popular', 'Providers', 'S Bet Picks', 'New Releases'];
 const editorialRanks = new Map(recommendedIds.map((id, index) => [id, index]));
 const directoryRanks = new Map([...duelDirectoryOrder].map(([scope, ids]) => [
   scope, new Map(ids.map((id, index) => [id, index]))
@@ -18,8 +19,9 @@ const directoryRanks = new Map([...duelDirectoryOrder].map(([scope, ids]) => [
 const directoryCategories = ['Providers', 'S Bet Picks'];
 
 function defaultFilters(category) {
-  const defaults = {'New Releases':'Newest', 'Recently Played':'Most Recent', 'Recommended for You':'Recommended', 'S Bet Picks':'Recommended'};
-  return {sort: defaults[category] || 'Most Popular', provider: 'all', favoritesOnly: false};
+  const defaults = {'New Releases':'Newest', 'Recommended for You':'Recommended', 'S Bet Picks':'Recommended'};
+  const sort = personalCollections.includes(category) ? 'Most Recent' : defaults[category] || 'Most Popular';
+  return {sort, provider:'all'};
 }
 export function initialCasino(category = 'Slots', directoryProvider = null) {
   return {category, directoryProvider, ...defaultFilters(category), limit: batch, searchLimit: batch};
@@ -58,12 +60,15 @@ function collection(state, scope) {
     case 'Featured Slots': return games.filter(game => game.category === 'Slots');
     case 'Recommended for You':
     case 'S Bet Picks': return sorted(games.filter(game => editorialRanks.has(game.id)), 'Recommended');
-    case 'Recently Played': {
+    case 'Recently Played':
+    case 'Favorites': {
       if (!state.loggedIn) return [];
       const byId = new Map(games.map(game => [game.id, game]));
-      return [...new Set(state.historyIds)].map(id => byId.get(id)).filter(Boolean);
+      const ids = scope === 'Favorites' ? state.favorites : state.historyIds;
+      return [...new Set(ids)].map(id => byId.get(id)).filter(Boolean);
     }
     case 'New Releases': return sorted(games, 'Newest').slice(0, 24);
+    case 'Trending Games':
     case 'Popular': return sorted(games, 'Most Popular').slice(0, 24);
     default: return games.filter(game => game.category === scope || game.provider === scope);
   }
@@ -77,20 +82,18 @@ export function searchCollection(state, scope, query = '') {
   return collection(state, scope).filter(game => matches(game, query));
 }
 function casinoList(state, scope, query = '') {
-  const {provider, favoritesOnly, sort} = state.casino;
-  const eligible = searchCollection(state, scope, query).filter(game =>
-    (provider === 'all' || provider === game.provider) &&
-    (!favoritesOnly || !state.loggedIn || state.favorites.includes(game.id)));
+  const {provider, sort} = state.casino;
+  const eligible = searchCollection(state, scope, query).filter(game => provider === 'all' || provider === game.provider);
   return sorted(eligible, sort, scope);
 }
 function providersFor(games) {
   return [...new Set(games.map(game => game.provider))];
 }
-function selectedFilters({sort, provider, favoritesOnly}) {
-  return {sort, provider, favoritesOnly};
+function selectedFilters({sort, provider}) {
+  return {sort, provider};
 }
 function changed(a, b) {
-  return a.provider !== b.provider || a.sort !== b.sort || a.favoritesOnly !== b.favoritesOnly;
+  return a.provider !== b.provider || a.sort !== b.sort;
 }
 function categoryStrip(state) {
   const current = state.casino.category;
@@ -118,8 +121,8 @@ function lobby(ctx) {
     if (!items.length) return '';
     const order = category === 'S Bet Picks' ? 'Recommended' : defaultFilters(category).sort;
     return gameRail(ctx, {
-      id: 'shelf-' + category.toLowerCase().replaceAll(' ', '-'), title: category, linkTitle: category !== 'Slots',
-      items: sorted(items, order, category), eager: category === 'Slots', viewAll: category,
+      id: 'shelf-' + category.toLowerCase().replaceAll(' ', '-'), title: category,
+      items: sorted(items, order, category), eager: personalCollections.includes(category) || category === 'Slots', viewAll: category,
     });
   }).filter(Boolean);
   if (groups.length >= 3) groups.splice(3, 0, renderLatestWins());
@@ -131,13 +134,12 @@ function filterButton(ctx, iconOnly = false) {
   return `<button type="button" data-action="casino-filters" class="filter-trigger" aria-haspopup="dialog" aria-label="Filters${active ? ', applied' : ''}" data-applied="${active}">
     ${ctx.icon('sliders', 19)}${iconOnly ? '' : '<span>Filters</span>'}</button>`;
 }
-function dirHeading(ctx, title, {count = '', filters = true, back = false, search = false} = {}) {
+function dirHeading(ctx, title, {filters = true, back = false} = {}) {
   return `<div class="discovery-heading"><div class="discovery-heading-main">
     ${back ? backButton(ctx.icon) : ''}
-    <div><h1>${esc(title)}</h1>${count ? `<span class="directory-count" ${search ? 'role="status"' : ''}>${count}</span>` : ''}</div>
+    <div><h1>${esc(title)}</h1></div>
   </div>${filters ? filterButton(ctx) : ''}</div>`;
 }
-const gameCount = count => count + (count === 1 ? ' game' : ' games');
 function cardList(ctx, list, limit, search) {
   const visible = list.slice(0, limit);
   return `<div class="game-grid${search ? ' search-result-list' : ''}">${visible.map((item, index) =>
@@ -177,7 +179,7 @@ function directoryGames(ctx, query = '') {
   const list = casinoList(ctx.state, scope, query);
   if (list.length) return cardList(ctx, list, query ? searchLimit : limit, Boolean(query));
   if (!query && !collection(ctx.state, scope).length) {
-    const message = category === 'Recently Played' ? 'No recently played games' : 'No games available';
+    const message = {'Recently Played':'No recently played games', Favorites:'No favorites yet'}[category] || 'No games available';
     return `<div class="discovery-empty query-empty" role="status"><strong>${message}</strong></div>`;
   }
   return empty(ctx, Boolean(query), 'all');
@@ -187,7 +189,7 @@ export function renderCasinoDirectory(ctx, searchMarkup, trailingMarkup = '') {
   const index = category === 'Providers' && !directoryProvider;
   const title = getProvider(directoryProvider)?.label || directoryProvider || category;
   return `<div class="wrap lobby-page casino-page casino-directory-page">
-    <header class="directory-masthead">${backButton(ctx.icon)}
+    <header class="page-heading">${backButton(ctx.icon)}
       <h1>${esc(title)}</h1></header>
     <section class="directory-layout${index ? ' provider-index-layout' : ''}" aria-label="${esc(title)} directory">
       ${searchMarkup}${index ? '' : filterButton(ctx, true)}
@@ -196,25 +198,31 @@ export function renderCasinoDirectory(ctx, searchMarkup, trailingMarkup = '') {
     ${index ? '' : providerShelf(ctx)}${trailingMarkup}
   </div>`;
 }
-export function casinoSearchScopes(ctx, selected) {
-  if (ctx.state.page !== 'casino') return '';
-  const local = casinoScope(ctx.state.casino);
-  if (local === 'all') return '';
-  return `<div class="scope-switch casino-search-scope" role="group" aria-label="Search scope">${[local, 'all'].map(scope =>
-    `<button type="button" data-action="page-scope" data-value="${esc(scope)}" aria-pressed="${selected === scope}">${scope === 'all' ? 'All Casino Games' : esc(scope)}</button>`).join('')}</div>`;
-}
 export function casinoSearchResults(ctx, {query, scope}) {
   if (ctx.state.page === 'casino-directory') return directoryGames(ctx, query);
   const isCasino = ctx.state.page === 'casino';
   const list = isCasino ? casinoList(ctx.state, scope, query) : searchCollection(ctx.state, 'all', query);
   return `<section class="casino-results" aria-label="Search results">
-    ${dirHeading(ctx, 'Search results', {count:gameCount(list.length), filters:isCasino, search:true})}
     ${list.length ? cardList(ctx, list, isCasino ? ctx.state.casino.searchLimit : list.length, true) : empty(ctx, true, scope)}</section>`;
 }
 function chips(options, selection, action) {
   return options.map(([value, label]) =>
     `<button type="button" class="filter-option" data-action="${action}" data-value="${esc(value)}" aria-pressed="${value === selection}">${esc(label)}</button>`
   ).join('');
+}
+function providerChoices(names, selected, applied) {
+  const missing = applied !== 'all' && !names.includes(applied);
+  if (missing) names.push(applied);
+  const logos = names.map(name => {
+    const provider = getProvider(name);
+    const empty = missing && name === applied;
+    const label = esc(provider.label || name) + (empty ? ' (0)' : '');
+    return `<button type="button" class="filter-option provider-choice" data-action="casino-filter-provider"
+      data-value="${esc(name)}" aria-label="${label}" title="${label}" aria-pressed="${selected === name}">
+      ${providerMark(provider)}${empty ? '<small>(0)</small>' : ''}</button>`;
+  });
+  return `<fieldset class="provider-choices"><legend>Provider</legend>
+    <div class="provider-choice-grid">${logos.join('')}</div></fieldset>`;
 }
 export function renderCasinoFilters(ctx) {
   const {params, state} = ctx;
@@ -223,14 +231,10 @@ export function renderCasinoFilters(ctx) {
   const names = providersFor(searchCollection(state, params.scope || casinoScope(state.casino), params.query || '')).sort();
   const providerDirectory = state.page === 'casino-directory' && state.casino.directoryProvider;
   const sortOptions = providerDirectory ? ['Most Popular', 'Newest', 'A-Z'] :
-    state.casino.category === 'Recently Played' ? ['Most Recent', ...sorts] : sorts;
-  const providerOptions = [['all', 'All'], ...names.map(name => [name, name])];
-  if (applied.provider !== 'all' && !names.includes(applied.provider)) providerOptions.push([applied.provider, applied.provider + ' (0)']);
+    personalCollections.includes(state.casino.category) ? ['Most Recent', ...sorts] : sorts;
   return `<div class="discovery-filters">
     <fieldset><legend>Sort by</legend><div class="filter-options">${chips(sortOptions.map(name => [name, name]), draft.sort, 'casino-sort')}</div></fieldset>
-    ${providerDirectory ? '' : `<fieldset><legend>Provider</legend><div class="filter-options">${chips(providerOptions, draft.provider, 'casino-filter-provider')}</div></fieldset>`}
-    ${state.loggedIn ? `<button type="button" class="filter-favorite" data-action="casino-filter-favorite" aria-pressed="${draft.favoritesOnly}">
-      ${ctx.icon('heart', 18)} Favorites <span class="filter-checkbox">${draft.favoritesOnly ? ctx.icon('check', 14) : ''}</span></button>` : ''}
+    ${providerDirectory ? '' : providerChoices(names, draft.provider, applied.provider)}
     <div class="filter-actions"><button type="button" data-action="casino-reset">Reset</button>
     <button type="button" class="apply-filters" data-action="casino-apply"${changed(draft, applied) ? '' : ' disabled'}>Apply</button></div></div>`;
 }
@@ -247,9 +251,11 @@ export function casinoAction(action, value, ctx) {
     case 'casino-filters':
       ctx.open('casino-filters', {...ctx.getSearch(), draft: selectedFilters(casino)}); break;
     case 'casino-sort': ctx.updateOverlay({draft: {...ctx.params.draft, sort: value}}); break;
-    case 'casino-filter-provider': ctx.updateOverlay({draft: {...ctx.params.draft, provider: value}}); break;
-    case 'casino-filter-favorite':
-      ctx.updateOverlay({draft: {...ctx.params.draft, favoritesOnly: !ctx.params.draft.favoritesOnly}}); break;
+    case 'casino-filter-provider': {
+      const {draft} = ctx.params;
+      ctx.updateOverlay({draft: {...draft, provider: draft.provider === value ? 'all' : value}});
+      break;
+    }
     case 'casino-reset': ctx.updateOverlay({draft: defaultFilters(casino.category)}); break;
     case 'casino-apply': ctx.applyCasinoFilters({...ctx.params.draft, limit: batch, searchLimit: batch}); break;
     case 'casino-clear-filters': ctx.updateCasino({...defaultFilters(casino.category), limit: batch, searchLimit: batch}); break;

@@ -209,7 +209,10 @@ function apply(book, event) {
       break;
     case 'verification':
       book.verification = event.status;
-      if (event.status === 'approved') progress(book, 'kyc', 1, rules.kyc, at);
+      if (event.status === 'approved') {
+        book.verifiedAt = at;
+        progress(book, 'kyc', 1, rules.kyc, at);
+      }
       break;
     case 'check-in':
       progress(book, 'check-in', 1, rules['check-in'], at);
@@ -340,6 +343,7 @@ function visibleBook(state, book, now) {
   state.processing = transfers.some(record => record.status === 'Processing');
   state.bets = [...book.bets.values()].sort((a, b) => b.at - a.at);
   state.verificationStatus = book.verification;
+  state.verifiedAt = book.verifiedAt;
   state.pendingVerification = book.verification === 'review';
   state.vipView = vipSnapshot(book.vip);
   state.vipView.locked = records.filter(record => record.sourceType === 'VIP').sort((a, b) => b.availableAt - a.availableAt);

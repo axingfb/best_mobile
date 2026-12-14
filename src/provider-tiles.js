@@ -9,7 +9,7 @@ function tile(provider) {
 
 export function providerShelf() {
   return `<section class="game-group" aria-labelledby="provider-shelf-title">
-    <div class="collection-heading"><h2 id="provider-shelf-title"><button type="button" class="shelf-title" data-action="page-collection" data-value="Providers">Providers</button></h2>
+    <div class="collection-heading"><h2 id="provider-shelf-title">Providers</h2>
     <button type="button" class="shelf-all" data-action="page-collection" data-value="Providers" aria-label="View all Providers">View All</button></div>
     <div class="duel-provider-rail" data-scroll-key="provider-rail">${duelProviders.map(tile).join('')}</div></section>`;
 }

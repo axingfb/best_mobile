@@ -49,15 +49,13 @@ function protectionLinks(ctx) {
 
 function homePage(ctx) {
   const { state } = ctx;
-  const recent = searchCollection(state, 'Recently Played');
-  const recentTitle = recent.length ? 'Recently Played' : 'Featured Slots';
-  const featured = recent.length ? recent : searchCollection(state, 'Featured Slots');
+  const trending = searchCollection(state, 'Trending Games');
   const recommendations = searchCollection(state, 'Recommended for You');
   return `<div class="wrap lobby-page home-page">
     ${searchTrigger(ctx, 'all')}
     <div class="browse-content">
     ${renderBannerCarousel(homeBanners, ctx.icon)}
-    ${gameRail(ctx, {id: 'home-games', title: recentTitle, viewAll: recentTitle, items: featured, eager: true})}
+    ${gameRail(ctx, {id: 'home-games', title: 'Trending Games', viewAll: 'Trending Games', items: trending, eager: true})}
     ${gameRail(ctx, {id: 'recommended-games', title: 'Recommended for You', viewAll: 'Recommended for You', items: recommendations})}
     ${gameRail(ctx, {id: 'popular-sports', title: 'Popular Sports Events', viewAll: 'Popular Sports Events', items: sportsCategories, previewOnly: true})}
     ${protectionLinks(ctx)}</div>
@@ -70,8 +68,8 @@ function responsiblePage(ctx) {
       <h2>Self-exclusion</h2><p>PAGCOR handles exclusion applications through its Online Self-Exclusion Application portal.</p>
       <a class="public-action" href="${oseaUrl}" target="_blank" rel="noopener noreferrer">Open official OSEA portal ${ctx.icon('external', 16)}</a>
       <h2>Help &amp; Support</h2><button type="button" class="public-action" data-action="page-support">Open support ${ctx.icon('chevron-right', 16)}</button>`;
-  return `<article class="wrap lobby-page public-page">${backButton(ctx.icon, {action:'page-back'})}
-    <h1>Responsible Gaming</h1><div class="public-copy">${content}</div></article>`;
+  return `<article class="wrap lobby-page public-page">
+    <header class="page-heading">${backButton(ctx.icon)}<h1>Responsible Gaming</h1></header><div class="public-copy">${content}</div></article>`;
 }
 
 export function renderPage(ctx) {
@@ -82,11 +80,11 @@ export function renderPage(ctx) {
   }
   if (page === 'sports-collection') {
     return `<article class="wrap lobby-page sports-collection">
-      <header class="sports-collection-head">${backButton(ctx.icon)}<h1>Popular Sports Events</h1></header>
+      <header class="page-heading">${backButton(ctx.icon)}<h1>Popular Sports Events</h1></header>
       <div class="game-grid">${sportsCategories.map(item => gameCard(item,{previewOnly:true,eager:true})).join('')}</div>
       ${protectionLinks(ctx)}</article>`;
   }
-  if (page === 'sports') return `<div class="wrap lobby-page secondary-page"><h1>Sports</h1>
+  if (page === 'sports') return `<div class="wrap lobby-page secondary-page"><header class="page-heading"><h1>Sports</h1></header>
     <div class="status-strip">${ctx.icon('clock', 18)}<span>Sports is coming soon</span></div>
     ${protectionLinks(ctx)}</div>`;
   if (page === 'promos') return renderPromosList(ctx, protectionLinks(ctx));
@@ -120,7 +118,6 @@ export function pageAction(action, value, ctx, el) {
     case 'page-support': ctx.open('support'); break;
     case 'page-limits': ctx.open(ctx.state.loggedIn ? 'limits' : 'login'); break;
     case 'page-preview': ctx.open('preview'); break;
-    case 'page-back': ctx.back(); break;
     case 'page-collection': ctx.openCollection(value); break;
     default: return false;
   }

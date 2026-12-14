@@ -33,20 +33,22 @@ svg.ui-icon { display: inline-block; vertical-align: middle; flex: none; pointer
 .loading-mark img { width: 100%; height: auto; display: block; }
 .wallet-trigger { min-width: 44px; justify-content: center; display: inline-flex; height: 44px; align-items: center; }
 .wallet-chip { display: flex; align-items: center; gap: 0; padding: 2px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 20px; }
-.wallet-chip b { padding-inline: 10px; }
-.wallet-action { display: grid; place-items: center; width: 34px; height: 32px; border-radius: 7px; color: var(--accent-ink); background: var(--accent); }
+.wallet-chip b { padding-inline: 10px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wallet-action { display: grid; flex: none; place-items: center; width: 34px; height: 32px; border-radius: 7px; color: var(--accent-ink); background: var(--accent); }
 .wallet-trigger:active .wallet-action { transform: scale(.94); }
 
 .avatar-trigger,.login-trigger { justify-self: end; min-width: 44px; height: 44px; display: inline-grid; place-items: center; }
 .avatar-trigger { color: #fff; }
 .header-account { grid-column:3; justify-self: end; display: flex; align-items: center; }
-.header-rewards { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; }
-.header-rewards[aria-current=page] { color: var(--accent); }
-.reward-dot { position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ff7978; box-shadow: 0 0 0 2px var(--bg); }
-@media (hover: hover) { .header-rewards:hover { background: var(--surface); } }
+.header-inbox { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; }
+.header-inbox[aria-current=page] { color: var(--accent); }
+.unread-dot { display: block; flex:none; width: 7px; height: 7px; border-radius: 50%; background: #ff656d; }
+.header-inbox .unread-dot { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--bg); }
+@media (hover: hover) { .header-inbox:hover { background: var(--surface); } }
 @media (max-width: 359px) {
   .app-header { gap: 2px; padding-inline: 10px; }
-  .wallet-chip b { padding-inline: 6px; }
+  .wallet-chip b { padding-inline: 4px; font-size: 12px; }
+  .wallet-action { width: 30px; }
 }
 .login-trigger { min-width: 68px; padding: 0 12px; border-radius: 10px; font-weight: 700; font-size: 14px; background: var(--accent); color: var(--accent-ink); }
 #content { position: relative; flex: 1; min-height: 0; padding-bottom: calc(var(--nav-clearance) + var(--safe-bottom)); overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; scrollbar-width: none; scroll-padding: 8px 0 calc(var(--nav-clearance) + var(--safe-bottom)); }

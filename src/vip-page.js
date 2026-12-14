@@ -1,4 +1,3 @@
-import {backButton} from './back-button.js';
 import {escapeText as esc, formatPesos as pesos} from './html.js';
 import {vipTiers, vipBenefits, vipConfig} from './vip-config.js';
 
@@ -109,7 +108,7 @@ function benefits(ctx, chosen) {
 }
 
 export function renderVip(ctx, retainedClaims) {
-  const heading = `<header class="sports-collection-head vip-header">${backButton(ctx.icon)}<h1>VIP Club</h1></header>`;
+  const heading = `<header class="page-heading"><h1>VIP Club</h1></header>`;
   if (!ctx.state.loggedIn) return `<article class="wrap lobby-page vip-page">${heading}<div class="reward-empty">${ctx.icon('lock',28)}
     <p>Log in to see your VIP tier.</p><button type="button" class="gd-primary" data-action="open" data-value="login">Log in</button></div>
     ${vipFaq(ctx)}</article>`;

@@ -50,7 +50,7 @@ function tabs(active) {
   return `<div class="auth-tabs" role="tablist" aria-label="Login method">${tab('otp', 'SMS OTP')}${tab('password', 'Password')}</div>`;
 }
 
-export function mountAuth(root, {onClose, onAuthenticated, onComplete, onStep = () => {}}) {
+export function mountAuth(root, {onClose, onAuthenticated, onComplete, onPasswordReset, onStep = () => {}}) {
   const listeners = new AbortController();
   const phones = {login: '', reset: ''};
   let screen = 'login';
@@ -279,6 +279,7 @@ export function mountAuth(root, {onClose, onAuthenticated, onComplete, onStep = 
       });
     } else {
       request(button, 'Updating password', 'password', () => resetPassword(proof, password), account => {
+        onPasswordReset?.(account);
         phones.login = account.phone.slice(3);
         returnToPassword('exit');
         showToast('Password updated. Log in with your new password.');

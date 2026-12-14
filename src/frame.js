@@ -4,7 +4,7 @@ import {categoryTabs} from './casino-discovery.js';
 import {escapeText} from './html.js';
 import {vipProgress, vipProgressBar} from './vip-page.js';
 
-export const pageNames = {home:'Home',casino:'Casino',sports:'Sports',promos:'Promos',tasks:'Tasks',rewards:'Rewards',vip:'VIP Club',faq:'FAQ',terms:'Terms of Use',privacy:'Privacy Policy',responsible:'Responsible Gaming'};
+export const pageNames = {home:'Home',casino:'Casino',sports:'Sports',promos:'Promos',tasks:'Tasks',rewards:'Rewards',inbox:'Inbox',vip:'VIP Club',faq:'FAQ',terms:'Terms of Use',privacy:'Privacy Policy',responsible:'Responsible Gaming'};
 export function icon(name, size=20) {
   return `<svg class="ui-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="assets/icons/lucide.svg#${name}"></use></svg>`;
 }
@@ -14,10 +14,9 @@ export function header(s) {
   const wallet = s.loggedIn
     ? `<button class="wallet-trigger" aria-label="Wallet, PHP ${balance}" data-action="open" data-value="wallet"><span class="wallet-chip"><b>PHP ${balance}</b><span class="wallet-action">${icon('wallet-clasp',20)}</span></span></button>`
     : '';
-  const pending = s.rewardView?.pendingCount || 0;
-  const rewardLabel = pending ? `Rewards, ${pending} to claim` : 'Rewards';
+  const unread = s.inbox?.some(message => !message.read);
   const account = s.loggedIn
-    ? `<button class="header-rewards" data-action="nav" data-value="rewards" aria-label="${rewardLabel}" title="${rewardLabel}" ${s.page === 'rewards' ? 'aria-current="page"' : ''}>${icon('gift',22)}${pending ? '<i class="reward-dot" aria-hidden="true"></i>' : ''}</button>
+    ? `<button class="header-inbox" data-action="nav" data-value="inbox" aria-label="Inbox${unread ? ', unread messages' : ''}" title="Inbox" ${s.page === 'inbox' ? 'aria-current="page"' : ''}>${icon('mail',22)}${unread ? '<i class="unread-dot" aria-hidden="true"></i>' : ''}</button>
        <button class="avatar-trigger" aria-label="Player menu" aria-expanded="false" data-action="open" data-value="profile">${icon('profile-solid',26)}</button>`
     : '<button class="login-trigger" data-action="open" data-value="login">Log in</button>';
   return `<button class="logo-button" aria-label="BeSt, Home" data-action="logo">${brand}</button>${wallet}<div class="header-account">${account}</div>`;
@@ -116,6 +115,6 @@ export function profile() {
 export function sheet(title,body,type,depth) {
   const full = ['preview','vip-samples','search'].includes(type);
   const returnButton = depth>1 && !['wallet','deposit','withdraw','my-bet-details','logout'].includes(type) ? backButton(icon):'';
-  const bottom = type === 'casino-filters';
+  const bottom = type === 'casino-filters' || type === 'kyc-options';
   return `<section class="sheet ${full?'full':bottom?'bottom':'centered'}${type === 'logout' ? ' logout-sheet' : ''}" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"><div class="sheet-head ${returnButton?'has-back':''}">${returnButton}<h2 id="sheet-title">${title}</h2>${type === 'logout' ? '' : closeButton}</div><div class="sheet-body">${body}</div></section>`;
 }

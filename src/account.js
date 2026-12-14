@@ -18,6 +18,7 @@ const fixtureGroups = [
 
 export const scenarioOptions = fixtureGroups.map(([id, title, detail]) => ({id, title, detail}));
 const gameHistory = games.slice(0, 4).map(game => game.id);
+const vipGames = games.slice(0, 12).map(game => game.id);
 const cashSteps = [20, 100, 500, 5000, 10000, 100000];
 const channels = ['GCash', 'Maya', 'QR Ph'];
 const limitSteps = [100, 250, 500, 1000];
@@ -32,6 +33,7 @@ export function createScenario(id = 'recent', historyIds = gameHistory) {
   const loggedIn = scenario !== 'guest';
   const processing = scenario === 'processing';
   const newPlayer = scenario === 'new-player';
+  const recentGames = scenario === 'vip' ? vipGames : historyIds;
   const records = loggedIn && !newPlayer ? [
     {id: 'SB-0412', kind: 'Deposit', amount: 500, status: 'Completed', stamp: '08 Dec 2026 · 14:20'},
     {id: 'SB-0408', kind: 'Withdrawal', amount: 250, status: 'Completed', stamp: '06 Dec 2026 · 09:42'},
@@ -42,14 +44,13 @@ export function createScenario(id = 'recent', historyIds = gameHistory) {
   return {
     memberId: 'SB-0216', maskedPhone: '+63 905****111',
     passwordsSet: {login:true, wallet:false},
-    kycLevel: scenario === 'unverified' ? 'Under Review' : scenario === 'kyc-rejected' ? 'Rejected' : scenario.startsWith('vip') ? 'Fully Verified' : 'Basic',
     scenario, loggedIn, restricted: scenario === 'restricted',
     pendingVerification: scenario === 'unverified', processing,
     verificationStatus: newPlayer || !loggedIn ? 'unverified' : scenario === 'unverified' ? 'review' : 'approved',
     displayName: scenario === 'vip-gold' ? 'Alexandria Santiago Villanueva' : loggedIn ? 'Axing' : 'Guest', supportMessages: [], supportDraft: '',
     balance: newPlayer ? 1000 : scenario === 'low-balance' ? 5 : loggedIn ? 2840.50 : 0, records, bets: [], limits: {daily: 500},
-    historyIds: ['recent', 'vip', 'processing'].includes(scenario) ? [...new Set(historyIds)] : [],
-    favorites: loggedIn && historyIds.length ? [historyIds[0]] : [],
+    historyIds: ['recent', 'vip', 'processing'].includes(scenario) ? [...new Set(recentGames)] : [],
+    favorites: loggedIn && !newPlayer ? [...recentGames].reverse() : [],
   };
 }
 

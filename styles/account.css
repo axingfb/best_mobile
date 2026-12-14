@@ -173,8 +173,6 @@
 .settings-nickname .ac-validation { grid-row:2; grid-column:1 / -1; }
 .settings-content > .settings-row > div > small { font-size:15px; color:var(--text); }
 
-.personal-page .personal-page-head { margin:0 0 16px; gap:12px; }
-.personal-page .personal-page-head h1 { margin:0; }
 
 .sheet.centered.logout-sheet { width:min(300px,calc(100% - 48px)); }
 .logout-sheet .sheet-head { padding-inline:16px; border-bottom:0; }

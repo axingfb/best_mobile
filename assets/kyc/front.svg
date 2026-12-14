@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 224" width="360" height="224">
+  <rect width="360" height="224" fill="#d9eef3" rx="17"/>
+  <path fill="#236d82" d="M0 17Q0 0 17 0h326q17 0 17 17v29H0Z"/>
+  <g font-family="Arial,sans-serif" font-weight="bold">
+    <text x="18" y="30" font-size="18" fill="white">SAMPLE ID</text>
+    <text x="262" y="29" font-size="13" fill="#a9f1de">FRONT</text>
+    <rect x="18" y="62" width="99" height="118" rx="8" fill="#9acbd8"/>
+    <path fill="#293f56" d="M34 160V106a34 37 0 0 1 68 0v54Z"/>
+    <path fill="#1a8090" d="M23 180q2-42 45-42t44 42"/>
+    <ellipse cx="68" cy="112" rx="23" ry="28" fill="#edb08b"/>
+    <path fill="#293f56" d="M42 115V82h51v21Q78 100 69 89q-8 17-27 20"/>
+    <text x="134" y="90" fill="#193b51" font-size="21">Maya R. Santos</text>
+    <text x="134" y="120" fill="#386272" font-size="16">16 AUG 1995</text>
+    <path d="M136 145h163m-163 18h98" stroke="#8cb3c2" stroke-linecap="round" stroke-width="7"/>
+    <text x="18" y="208" font-size="12" letter-spacing="2" fill="#326475">NOT A VALID DOCUMENT</text>
+  </g>
+</svg>

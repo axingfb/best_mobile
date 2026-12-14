@@ -5,6 +5,7 @@
   --text: #f4f7fa; --muted: #b9c6d3; --accent: #77d8c5; --accent-ink: #102021;
   --success: #8ddbae; --pending: #f2cb83; --danger: #ffada6;
   --line: #35414e; --border-strong: #637484; --quiet: #94a5b5;
+  --page-title-size: 24px; --page-title-weight: 700; --page-heading-space: 16px;
   --gutter: 16px; --radius: 12px; --header-height: 56px; --nav-height: 64px; --nav-compact-height: 52px;
   --nav-width: 352px; --nav-compact-width: 244px; --nav-bottom: 12px; --nav-clearance: 94px;
   --frame-width: 402px; --frame-height: 874px; --tap: 44px; --motion: 180ms; --ease: cubic-bezier(.2,.75,.25,1);

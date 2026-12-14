@@ -56,7 +56,7 @@ export function renderGameDetail(ctx, params = ctx.pageParams) {
   const favorited = ctx.state.loggedIn && ctx.state.favorites.includes(game.id);
   const status = availability[game.id];
   return `<article class="gd-page" data-game-id="${esc(game.id)}">
-    <header class="gd-heading">${backButton(ctx.icon)}
+    <header class="page-heading">${backButton(ctx.icon)}
       <h1 id="gd-name">${esc(game.name)}</h1><button class="gd-favorite" data-action="gd-save" data-value="${esc(game.id)}" aria-label="Favorite" aria-pressed="${favorited}">${ctx.icon('heart',20)}</button></header>
     <section class="gd-launch" aria-labelledby="gd-name"><div class="gd-identity">
       <span class="gd-cover-frame">${artwork(game,{className:'gd-cover', eager:true, alt:game.name})}${gameLabel(game,'detail')}</span>

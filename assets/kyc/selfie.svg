@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 288 268" width="288" height="268">
+  <rect width="288" height="268" rx="18" fill="#bbdce6"/>
+  <path fill="#293f56" d="M57 223V101a75 82 0 0 1 150 0v122Z"/>
+  <path fill="#1a8090" d="M17 268q5-81 115-81t116 81"/>
+  <path d="M111 137v61q21 24 42 0v-61Z" fill="#d79470"/>
+  <ellipse cx="132" cy="112" rx="55" ry="68" fill="#edb08b"/>
+  <path fill="#293f56" d="M69 127V77q42-87 125-10v43q-38-9-57-46-20 36-68 40"/>
+  <g stroke="#47383a" stroke-width="5" stroke-linecap="round" fill="none"><path d="M109 117v2m46-2v2m-36 25q12 10 26 0"/></g>
+  <g transform="translate(167 162) rotate(-6)">
+    <rect width="104" height="68" rx="6" fill="#e4f4f8"/>
+    <rect width="104" height="14" rx="4" fill="#236d82"/>
+    <circle cx="21" cy="34" r="10" fill="#293f56"/>
+    <path d="M7 54q12-24 28 0" fill="#1a8090"/>
+    <text x="37" y="37" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="#21566a">SAMPLE</text>
+    <path d="M38 48h45" stroke="#86b3c2" stroke-width="5"/>
+    <rect x="78" y="46" width="20" height="44" rx="10" fill="#edb08b"/>
+  </g>
+</svg>

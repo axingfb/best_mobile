@@ -1,3 +1,6 @@
+import {setStepTitle} from './back-button.js';
+import {mountApprovedKyc, mountKyc, securityKycRow} from './kyc.js';
+import {discardDraft, startDraft, photosReady} from './kyc-model.js';
 import {showToast} from './toast.js';
 import {escapeText as esc} from './html.js';
 import {demoCode, passwordError, passwordHint, setAccountNickname, setAccountPassword} from './auth-model.js';
@@ -18,7 +21,6 @@ export function mountAccountSettings(root, ctx) {
   const {state} = ctx;
   const page = root.closest('.personal-page');
   const heading = page.querySelector('h1');
-  const back = page.querySelector('.sbet-back');
   const tabs = ['Profile', 'Security'];
   root.innerHTML = `<div class="wallet-modes" role="group" aria-label="Account sections">${tabs.map(t =>
     action('tab', t, `class="wallet-mode" data-tab="${t}"`)).join('')}</div>
@@ -41,8 +43,7 @@ export function mountAccountSettings(root, ctx) {
     kind = stage = '';
     deadline = 0;
     feedback('');
-    heading.textContent = 'Account';
-    back.setAttribute('aria-label', 'Back');
+    setStepTitle(heading, ctx.icon, 'Account');
     bar.hidden = false;
     for (const button of bar.children) button.setAttribute('aria-pressed', String(button.dataset.tab === tab));
     if (tab === 'Profile') {
@@ -52,19 +53,15 @@ export function mountAccountSettings(root, ctx) {
         ${row('Member ID', state.memberId, action('copy', 'Copy', 'class="settings-text-action settings-profile-action" aria-label="Copy Member ID"'))}
         ${row('Phone Number', state.maskedPhone)}</div>`;
     } else {
-      const level = state.kycLevel;
-      const kyc = level === 'Basic' || level === 'Rejected'
-        ? action('kyc', level === 'Basic' ? 'Verify' : 'Retry', 'class="settings-text-action"')
-        : `<span>${esc(level)}</span>`;
       content.innerHTML = Object.entries(passwordNames).map(([id, name]) => row(name, '',
-        action('password', state.passwordsSet[id] ? 'Change' : 'Set up', `class="settings-text-action" data-kind="${id}"`))).join('') + row('KYC', '', kyc);
+        action('password', state.passwordsSet[id] ? 'Change' : 'Set up', `class="settings-text-action" data-kind="${id}"`))).join('') + securityKycRow(ctx);
     }
   }
   function showFlow() {
     feedback('');
     bar.hidden = true;
-    back.setAttribute('aria-label', 'Back to Security');
-    heading.textContent = (state.passwordsSet[kind] ? 'Change ' : 'Set Up ') + passwordNames[kind];
+    const title = (state.passwordsSet[kind] ? 'Change ' : 'Set Up ') + passwordNames[kind];
+    setStepTitle(heading, ctx.icon, title, 'Back to Security');
     if (stage === 'otp') {
       content.innerHTML = row('Phone Number', state.maskedPhone) + (deadline ?
         `<form>${field('code','Verification code','inputmode="numeric" autocomplete="one-time-code" maxlength="6"')}
@@ -87,7 +84,27 @@ export function mountAccountSettings(root, ctx) {
     }
     content.querySelector('input,button')?.focus({preventScroll:true});
   }
+  let unmountKyc;
   function showStep(step) {
+    unmountKyc?.();
+    unmountKyc = null;
+    const {kyc} = state;
+    const information = step === 'kyc-information';
+    const viewing = step === 'kyc-approved' && kyc.review === 'approved' && !!kyc.submission;
+    const verifying = (step === 'kyc-documents' || information) && ['basic','rejected'].includes(kyc.review);
+    page.classList.toggle('kyc-page', verifying || viewing);
+    root.hidden = verifying || viewing;
+    if (verifying || viewing) {
+      if (verifying && !kyc.draft) startDraft(kyc);
+      if (information && (!photosReady(kyc.draft) || kyc.review === 'rejected')) { ctx.back(); return; }
+      const backLabel = information ? 'Back to Identity Documents' : ctx.pageParams.fromInbox ? 'Back to Inbox' : 'Back to Security';
+      const back = setStepTitle(heading, ctx.icon, 'Identity Verification', backLabel);
+      unmountKyc = viewing ? mountApprovedKyc(root.parentElement, ctx) : mountKyc(root.parentElement, ctx, information);
+      back.focus({preventScroll:true});
+      return;
+    }
+    discardDraft(kyc);
+    if (step?.startsWith('kyc-')) { ctx.back(information ? 2 : 1); return; }
     if (step) {
       kind = step;
       stage = 'otp';
@@ -110,7 +127,7 @@ export function mountAccountSettings(root, ctx) {
           showTab(button.dataset.tab);
         }
         break;
-      case 'kyc': state.kycLevel = 'Under Review'; showTab('Security'); break;
+      case 'kyc': ctx.openPersonalStep(state.kyc.review === 'approved' ? 'kyc-approved' : 'kyc-documents'); break;
       case 'copy':
         try { await navigator.clipboard.writeText(state.memberId); if (button.isConnected) showToast('Member ID copied.'); }
         catch { if (button.isConnected) showToast('Couldn’t copy. Try again.', {type:'error'}); }
@@ -162,6 +179,7 @@ export function mountAccountSettings(root, ctx) {
         }
         if (!form.isConnected) return;
       }
+      if (state.passwordsSet[kind]) ctx.onPasswordChange(kind);
       state.passwordsSet[kind] = true;
       passwordSaved = true;
       ctx.back();

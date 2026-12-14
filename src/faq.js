@@ -36,12 +36,12 @@ function guideCard(guide, heading = 'h2') {
   </a></li>`;
 }
 
-export function renderFaqList({pageParams, icon}, footer) {
+export function renderFaqList({pageParams}, footer) {
   const {topic = 'all', listPage = 1} = pageParams;
   const guides = guidesFor(topic);
   const cards = guides.slice(0, listPage * pageSize);
   return `<div class="wrap faq-page">
-    <header class="sports-collection-head" data-enter>${backButton(icon)}<h1>FAQ</h1></header>
+    <header class="page-heading" data-enter><h1>FAQ</h1></header>
     <nav class="faq-topics" aria-label="FAQ topics" data-scroll-key="faq-topics"><div>
       ${topics.map(label => {
         const key = topicKey(label);
@@ -77,11 +77,10 @@ export function renderFaqGuide(ctx, guide, footer) {
   const related = faqGuides.filter(other => other.id !== guide.id)
     .sort((a, b) => Number(b.topic === guide.topic) - Number(a.topic === guide.topic)).slice(0, 2);
   return `<div class="wrap faq-page"><article class="faq-article" aria-labelledby="faq-title">
-    <nav class="faq-trail" aria-label="Article navigation">
+    <header class="page-heading">
       ${backButton(ctx.icon, {href:faqHref('all')})}
-      <span aria-current="page">${esc(guide.title)}</span>
-    </nav>
-    <h1 id="faq-title">${esc(guide.title)}</h1>
+      <h1 id="faq-title">${esc(guide.title)}</h1>
+    </header>
     <div class="faq-byline"><p>S Bet · Last updated ${editionDate}</p>${shareLinks(ctx.icon, guide)}</div>
     <div class="faq-body">
       <p>${esc(guide.summary)}</p>
