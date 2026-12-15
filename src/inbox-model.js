@@ -3,7 +3,10 @@ import {bonusOrderId, transactionParams} from './transactions.js';
 import {dayMs} from './transaction-calendar.js';
 import {walletMessages} from './inbox-wallet.js';
 import {promotionMessages} from './inbox-promotions.js';
-import {vipTiers, vipPreviewAccounts} from './vip-config.js';
+import {vipTiers} from './vip-config.js';
+import {openingMember} from './vip-model.js';
+import {inviteConfig} from './invite-config.js';
+import {formatPesos} from './html.js';
 
 const hour = dayMs / 24;
 const retention = 90 * dayMs;
@@ -42,6 +45,21 @@ function rewardMessage(record, seedAt) {
   const {id, sourceName, sourceType, amount, status, earnedAt, claimedAt, mode} = record;
   const automatic = mode === 'auto';
   const at = automatic ? claimedAt : earnedAt;
+  const action = status === 'claimed'
+    ? {label:'View Transaction', page:'records', params:transactionParams(bonusOrderId(id))}
+    : {label:'View Rewards', page:'rewards', params:{tab:status}};
+  const message = {
+    id:'reward:' + id, category:'Rewards', at, read:at < seedAt - dayMs, action,
+    status:automatic ? '' : {pending:'To claim', claimed:'Claimed', expired:'Expired'}[status],
+  };
+  if (sourceType === 'Referral') {
+    const bonus = record.kind === 'bonus';
+    const earned = bonus
+      ? `You earned a ${formatPesos(amount)} referral bonus for inviting ${record.friendName}.`
+      : `You earned ${formatPesos(amount)} in commission for ${record.periodLabel}.`;
+    const reminder = {pending:'Claim it in Rewards.', claimed:'We added it to your wallet.', expired:'The claim period has ended.'};
+    return {...message, title:bonus ? 'Friend qualified' : 'Weekly commission settled', body:earned + ' ' + reminder[status]};
+  }
   const money = 'PHP ' + amount.toLocaleString('en-PH', {minimumFractionDigits:2, maximumFractionDigits:2});
   const name = sourceName.replace(/^(Daily|Starter) · /, '');
   const title = sourceType === 'Task' ? (sourceName.startsWith('Daily') ? 'Daily task reward' : 'Starter task reward') : name;
@@ -49,14 +67,7 @@ function rewardMessage(record, seedAt) {
     : sourceType === 'Task' ? `You earned ${money} for completing “${name}”.`
     : sourceType === 'VIP' ? `You earned ${money} in VIP Club${record.periodStart ? ' for ' + record.periodLabel : ''}.`
     : `You earned ${money} from this promotion.`;
-  const action = status === 'claimed'
-    ? {label:'View Transaction', page:'records', params:transactionParams(bonusOrderId(id))}
-    : {label:'View Rewards', page:'rewards', params:{tab:status}};
-  return {
-    id:'reward:' + id, category:'Rewards', at, read:at < seedAt - dayMs,
-    title:automatic ? 'Bonus credited' : title, body, action,
-    status:automatic ? '' : {pending:'To claim', claimed:'Claimed', expired:'Expired'}[status],
-  };
+  return {...message, title:automatic ? 'Bonus credited' : title, body};
 }
 
 function passwordMessage({kind, id, at}, read = false) {
@@ -87,17 +98,17 @@ function systemMessages(state, box) {
       {id:'announcement', at:seedAt - 82 * dayMs, title:'Official support channels',
         body:'S Bet support will never ask for your password or verification code. Report suspicious messages through Live Support.', action:support, read:true},
     );
-    const initialXp = vipPreviewAccounts[state.scenario]?.lifetimeWagers || 0;
-    const tier = vipTiers.findLast(item => initialXp >= item.threshold);
+    const initial = openingMember(state.scenario, state.demoProfile?.vip);
+    const tier = vipTiers.find(item => item.id === initial.tier);
     if (tier) messages.push({id:'vip-welcome', at:seedAt - 12 * dayMs, title:`Welcome to ${tier.name}`,
       body:`You’ve reached ${tier.name} in VIP Club. You can now review your benefits and monthly XP target.`, action:vip, read:true});
   }
   const review = state.kyc.review;
-  if (existing && (review !== 'approved' || state.scenario === 'kyc-rejected')) {
-    const retry = !state.verifiedAt && ['basic','rejected'].includes(review);
+  if (review === 'rejected' || state.demoProfile?.kyc === 'rejected' || state.scenario === 'kyc-rejected') {
+    const retry = review === 'rejected';
     messages.push({id:'kyc-rejected', at:seedAt - 6 * hour, title:'Identity check declined',
       body:'We couldn’t verify your updated ID. The front was blurry. Please resubmit a clear photo with all four corners visible.',
-      action:retry ? {label:'Verify Now', page:'account'} : null, read:state.scenario === 'unverified'});
+      action:retry ? {label:'Verify Now', page:'account'} : null, read:!retry});
   }
   if (review === 'approved' || state.verifiedAt) {
     messages.push({id:'kyc-approved', at:state.verifiedAt ?? seedAt - 2 * hour, title:'Identity verified',
@@ -137,12 +148,28 @@ export function syncInbox(state, now = rewardNow()) {
   const rewards = state.rewardView.records
     .filter(item => item.mode === 'auto' ? item.status === 'claimed' : item.status !== 'locked')
     .map(item => rewardMessage(item, box.seedAt));
+  const {unlockedAt, agentAt} = state.inviteView || {};
+  if (unlockedAt != null) {
+    const {unlockCount, commission} = inviteConfig;
+    const rate = commission.rate.toLocaleString('en-PH', {style:'percent', maximumFractionDigits:2});
+    rewards.push({
+      id:'invite:unlocked', category:'Rewards', at:unlockedAt, read:unlockedAt < box.seedAt - dayMs,
+      title:'Weekly commission unlocked',
+      body:`You unlocked ${rate} weekly commission when ${unlockCount} ${unlockCount === 1 ? 'friend' : 'friends'} qualified.`,
+      action:agentAt != null ? {label:'View Reward History', page:'invite-history'} : {label:'View Earnings', page:'invite'},
+    });
+  }
   const messages = [
+    ...(state.af?.db.messages.filter(m => m.owner === state.af.me.id) || []),
     ...rewards, ...walletMessages(state, now, box.seedAt),
     ...promotionMessages(state, box.seedAt), ...systemMessages(state, box),
   ];
-  state.inbox = messages.filter(item => item.at >= cutoff && item.at <= now)
-    .map(item => ({...item, read:!!item.read || Object.hasOwn(box.read, item.id)}))
+  const mode = state.demoProfile?.inbox;
+  state.inbox = messages.filter(item => item.at >= cutoff && item.at <= now && (mode !== 'empty' || item.at > box.seedAt))
+    .map(item => {
+      const initial = item.at <= box.seedAt && ['read','unread'].includes(mode) ? mode === 'read' : !!item.read;
+      return {...item, read:initial || Object.hasOwn(box.read, item.id)};
+    })
     // Claiming one of several simultaneous awards must not reorder the mail.
     .sort((a,b) => b.at - a.at || (a.category === 'Rewards' && b.category === 'Rewards' ? a.id.localeCompare(b.id) : 0));
   const oldest = state.inbox.at(-1);

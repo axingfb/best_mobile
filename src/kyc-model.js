@@ -10,15 +10,10 @@ export function documents(type) {
     : [['front', 'Front of ID', 'id-front'], ['back', 'Back of ID', 'id-back'], ['selfie', 'Selfie with ID', 'selfie']];
 }
 
-export function kycPreviewStatus(value) {
-  if (value === 'reject') return 'rejected';
-  return ['basic','review','approved','rejected'].includes(value) ? value : null;
-}
-
-export function newVerification(scenario, preview) {
+export function newVerification(scenario, status) {
   const initial = scenario === 'unverified' ? 'review' : scenario === 'kyc-rejected' ? 'rejected'
     : scenario.startsWith('vip') ? 'approved' : 'basic';
-  const review = kycPreviewStatus(preview) || initial;
+  const review = ['basic','review','approved','rejected'].includes(status) ? status : initial;
   const submission = review === 'rejected' || review === 'approved' ? {
     type:idTypes[0], first:'Maya', middle:'Reyes', last:'Santos', gender:'Female', birth:'1995-08-16',
     nationality:'Philippines', birthplace:'Quezon City', permanent:'18 Sampaguita Street, Quezon City, Metro Manila',

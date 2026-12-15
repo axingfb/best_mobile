@@ -1,8 +1,14 @@
+import {affiliateWallet} from './affiliate-store.js';
+import {newVerification} from './kyc-model.js';
 import {rewardConfig} from './reward-config.js';
 import {getPromotion, promoTimeZone} from './promo-data.js';
 import {advanceVip, createVipModel, settleVipBet, vipSnapshot} from './vip-model.js';
 import {vipPreviewNow, setVipPreviewTime} from './vip-clock.js';
 import {vipScenarios} from './vip-config.js';
+import {inviteCode, inviteMembers} from './invite-identity.js';
+import {inviteSample, inviteSnapshot} from './invite-model.js';
+import {bonusOrderId, transferOrderId} from './transaction-ids.js';
+import {clearLowBalance, createWagering, creditWagering, settleWagering, wageringView} from './wagering-model.js';
 
 const dayMs = 86400000;
 const dayFormat = new Intl.DateTimeFormat('sv-SE', {
@@ -14,14 +20,19 @@ const validMoney = value => Number.isFinite(value) && value >= 0 &&
   Number.isSafeInteger(Math.round(value * 100)) && cash(value) === value;
 const byId = new Map(rewardConfig.tasks.map(task => [task.id, task]));
 export const rewardStoragePrefix = 'sbet:reward-ledger:';
+const wageringPreviewPrefix = rewardStoragePrefix + 'wagering-demo-';
 const clockKey = 'sbet:reward-clock';
 const memory = new Map();
 let clockOffset = 0;
 let clockInMemory = false;
 
 export function rewardNow() {
-  const pinned = vipPreviewNow();
-  if (pinned != null) return pinned;
+  return vipPreviewNow() ?? previewNow();
+}
+
+// The VIP simulator pins its own calendar. Shared team settlement must follow
+// Manila time even when a VIP replay is open in another tab.
+export function previewNow() {
   if (!clockInMemory) {
     try { clockOffset = Number(sessionStorage.getItem(clockKey)) || 0; } catch { /* Private preview. */ }
   }
@@ -41,10 +52,12 @@ export function setRewardClock(timestamp) {
 }
 
 function read(key) {
-  if (memory.has(key)) return memory.get(key);
+  if (memory.has(key) || key.startsWith(wageringPreviewPrefix)) return memory.get(key);
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
 function write(key, item) {
+  // Reloading a preview URL restarts its scenario without affecting a player journal.
+  if (key.startsWith(wageringPreviewPrefix)) return memory.set(key, item);
   try { localStorage.setItem(key, JSON.stringify(item)); } catch { memory.set(key, item); }
 }
 function keysIn(prefix) {
@@ -114,8 +127,12 @@ function opening(state, at) {
     base = {
       at: vipScenarios.find(sample => sample.id === state.scenario)?.at ?? at,
       balance: state.balance, verification, records: state.records || [],
+      // A second account can read this wallet when settling an affiliate payment.
+      // Keep the same opening terms even when the active player has changed.
+      profile: state.demoProfile && {wagering:state.demoProfile.wagering, vip:state.demoProfile.vip,
+        checkedIn:state.demoProfile.checkedIn},
       rules: rulesFor([...byId.keys()]), promo: depositTerms(),
-      examples: state.scenario === 'new-player' ? [] : rewardConfig.promotionExamples.map(example => ({
+      examples: state.scenario === 'new-player' || state.demoProfile?.sampleHistory === false ? [] : rewardConfig.promotionExamples.map(example => ({
         ...example, claimDays: example.claimDays ?? rewardConfig.claimDays,
       })),
     };
@@ -128,6 +145,16 @@ function instanceKey(id, at) {
   return byId.get(id).group === 'daily' ? id + ':' + dayOf(at) : id;
 }
 
+function creditReward(book, reward) {
+  book.balance = cash(book.balance + reward.amount);
+  creditWagering(book.wagering, {orderId:bonusOrderId(reward.id), type:'Bonus',
+    amount:reward.amount, multiplier:reward.multiplier, createdAt:reward.claimedAt});
+}
+
+function checkBalance(book, at) {
+  clearLowBalance(book.wagering, {balance:book.balance, unsettled:book.unsettled, at});
+}
+
 function award(book, id, sourceType, sourceName, rule, at, alreadyCredited = false) {
   if (book.awards.has(id)) return;
   const mode = payoutMode(rule), automatic = mode === 'auto';
@@ -138,10 +165,10 @@ function award(book, id, sourceType, sourceName, rule, at, alreadyCredited = fal
     claimedAt: automatic ? at : null, expiresAt: automatic ? null : at + rule.claimDays * dayMs,
   };
   book.awards.set(id, record);
-  if (automatic && !alreadyCredited) book.balance = cash(book.balance + rule.amount);
+  if (automatic && !alreadyCredited) creditReward(book, record);
 }
 
-function progress(book, id, value, rule, at) {
+function progress(book, id, value, rule, at, alreadyCredited = false) {
   const key = instanceKey(id, at);
   if (book.finished.has(key)) return;
   const current = Math.max(book.progress.get(key) || 0, cash(value));
@@ -151,7 +178,7 @@ function progress(book, id, value, rule, at) {
   if (!rule.amount) return;
   const def = byId.get(id);
   const source = def.group === 'daily' ? 'Daily' : 'Starter';
-  award(book, 'task:' + key, 'Task', source + ' · ' + taskText(def.title, rule.target), rule, at);
+  award(book, 'task:' + key, 'Task', source + ' · ' + taskText(def.title, rule.target), rule, at, alreadyCredited);
 }
 
 function applyTransfer(book, record, rules, promoRule, at, openingBalance = false) {
@@ -167,6 +194,8 @@ function applyTransfer(book, record, rules, promoRule, at, openingBalance = fals
     progress(book, 'withdrawal', 1, rules.withdrawal, at);
     return;
   }
+  if (!openingBalance) creditWagering(book.wagering, {orderId:transferOrderId(record.id), type:'Deposit',
+    amount:record.amount, multiplier:book.transfers.get(record.id).multiplier, createdAt:at});
   progress(book, 'starter-deposit', record.amount, rules['starter-deposit'], at);
   progress(book, 'daily-deposit', record.amount, rules['daily-deposit'], at);
   const promo = getPromotion('deposit-bonus');
@@ -184,9 +213,16 @@ function applyBet(book, bet, rules, at) {
   book.bets.set(bet.id, {...previous, ...bet, at: previous?.at ?? at,
     ...(bet.status !== 'Open' && {settledAt: at})});
   if (!previous) book.balance = cash(book.balance - bet.stake);
-  if (bet.status === 'Open') return;
+  if (bet.status === 'Open') {
+    book.unsettled++;
+    return;
+  }
+  if (previous) book.unsettled--;
   book.balance = cash(book.balance + (bet.status === 'Void' ? bet.stake : bet.payout));
   if (bet.status !== 'Settled' || !bet.valid) return;
+  // Apply the final stake before cancellation, and before any new reward for this bet.
+  settleWagering(book.wagering, {betId:bet.id, amount:bet.stake, settledAt:at});
+  checkBalance(book, at);
   if (at <= book.asOf) settleVipBet(book.vip, bet, at);
   if (bet.category === 'Slots') {
     progress(book, 'slots', (book.progress.get('slots') || 0) + bet.stake, rules.slots, at);
@@ -222,7 +258,7 @@ function apply(book, event) {
       if (reward?.status === 'pending' && reward.earnedAt <= at && at < reward.expiresAt) {
         reward.status = 'claimed';
         reward.claimedAt = at;
-        book.balance = cash(book.balance + reward.amount);
+        creditReward(book, reward);
       }
       break;
     }
@@ -266,23 +302,128 @@ function syncVipAwards(book, at) {
     } else {
       record.status = 'claimed';
       record.claimedAt = record.availableAt;
-      book.balance = cash(book.balance + record.amount);
+      creditReward(book, record);
+    }
+  }
+}
+
+// Read only the direct member's qualifying activity. Reading their whole book
+// would also load their own invitees, which never count toward this account.
+function directMember({id, memberId, registeredAt}) {
+  const member = {id, name: 'SB-***' + memberId.slice(-3), registeredAt, deposits: [], bets: []};
+  const events = actionsIn(rewardAccountPrefix({ledgerAccount:memberId}) + 'event:').sort((a,b) => a.at - b.at);
+  for (const {type, at, status, record, bet} of events) {
+    if (type === 'verification' && status === 'approved') member.verifiedAt = at;
+    if (type === 'transfer' && record.kind === 'Deposit' && record.status === 'Completed') {
+      member.deposits.push({at, amount:record.amount});
+    }
+    if (type === 'bet' && bet.valid && bet.status === 'Settled') {
+      member.bets.push({at, stake:bet.stake, payout:bet.payout});
+    }
+  }
+  return member;
+}
+
+const canPreviewApproval = state => state.loggedIn && !state.demoProfile?.isAgent &&
+  ['invite-active', 'invite-locked', 'invite-unlocked', 'invite-zero'].includes(state.scenario);
+const approvalKey = state => rewardAccountPrefix(state) + 'invite-approval';
+
+export function approveInviteAffiliate(state, now = rewardNow()) {
+  if (!canPreviewApproval(state) || read(approvalKey(state)) != null) return false;
+  write(approvalKey(state), now);
+  syncRewards(state, now);
+  return true;
+}
+
+// Preview-only undo. Keep the same member relationships and claim journal.
+export function restoreInviteMember(state, now = rewardNow()) {
+  if (!canPreviewApproval(state) || read(approvalKey(state)) == null) return false;
+  write(approvalKey(state), null);
+  syncRewards(state, now);
+  return true;
+}
+
+function readInvites(state, now, approval) {
+  // Older returning accounts may have been opened long before this demo.
+  const key = rewardAccountPrefix(state) + 'invite-start';
+  const saved = read(key);
+  const anchor = saved ?? now;
+  if (saved == null) write(key, anchor);
+  const sample = inviteSample(state.scenario, anchor);
+  const code = inviteCode(state);
+  sample.members.push(...inviteMembers(code).map(directMember));
+  const preview = canPreviewApproval(state);
+  if (preview) sample.agentAt = read(approvalKey(state));
+  if (state.demoProfile?.isAgent) sample.agentAt ??= anchor;
+  if (approval) sample.agentAt = approval;
+  const model = inviteSnapshot({...sample, now, code});
+  model.view.canUpgrade = preview && sample.agentAt == null;
+  model.view.canRestore = preview && !approval && sample.agentAt != null;
+
+  // Only released awards get a receipt. Subsequent edits to the live rate,
+  // payout mode or wagering terms cannot change a previously issued reward.
+  const prefix = rewardAccountPrefix(state) + 'invite-receipt:';
+  const receipts = new Map(keysIn(prefix).map(read).filter(Boolean).map(item => [item.id, item]));
+  for (const item of model.awards) {
+    if (receipts.has(item.id)) continue;
+    write(prefix + item.id, item);
+    receipts.set(item.id, item);
+  }
+  model.awards = [...receipts.values()];
+  return model;
+}
+
+// Import only direct activity. Never traverse another account's reward book.
+export function affiliateActivity(key) {
+  return actionsIn(rewardAccountPrefix({ledgerAccount:key}) + 'event:');
+}
+export function referralSnapshot(user, now) {
+  const state = {scenario:user.scenario, ledgerAccount:user.key, loggedIn:true};
+  const anchor = read(rewardAccountPrefix(state) + 'invite-start') ?? now;
+  return {view:readInvites(state, now, user.approvedAt).view, sample:inviteSample(user.scenario, anchor)};
+}
+
+function syncInviteAwards(book, at) {
+  for (const item of book.invite.awards) {
+    if (item.earnedAt > at || book.awards.has(item.id)) continue;
+    const {openingClaim, ...terms} = item;
+    // A configured balance and wagering history already account for earlier auto credits.
+    const included = book.profileOpenedAt != null && terms.earnedAt <= book.profileOpenedAt;
+    award(book, terms.id, 'Referral', terms.sourceName, terms, terms.earnedAt, included);
+    const record = book.awards.get(terms.id);
+    Object.assign(record, terms);
+    // Like completed transfers, manual claims imported with the opening
+    // sample already form part of its opening balance.
+    if (openingClaim && record.mode === 'manual') {
+      record.status = 'claimed';
+      record.claimedAt = record.earnedAt;
     }
   }
 }
 
 function readBook(state, at) {
   const base = opening(state, at);
+  const affiliate = affiliateWallet(state);
+  const profile = base.profile ?? state.demoProfile;
+  const wagering = profile?.wagering ?? state.wageringDemo ?? (state.scenario === 'recent' ? 'active' : 'empty');
   const vipLockPrefix = rewardAccountPrefix(state) + 'vip-cutoff:';
   const locks = keysIn(vipLockPrefix).map(read).filter(Boolean);
   const book = {
     balance: base.balance, verification: base.verification, transfers: new Map(), bets: new Map(),
+    wagering: createWagering(wagering, base.at), profileOpenedAt:profile ? base.at : null,
+    unsettled: 0,
     progress: new Map(), finished: new Set(), awards: new Map(), sequence: 0,
-    vip: createVipModel(state.scenario, base.at), asOf: at,
+    vip: createVipModel(state.scenario, base.at, profile?.vip), invite: readInvites(state, at, affiliate.approvedAt), asOf: at,
     vipLockPrefix, vipLocks: new Map(locks.map(lock => [lock.id, lock])),
   };
-  const examples = state.ledgerAccount && !base.examples.length ? rewardConfig.promotionExamples : base.examples;
-  for (const sample of examples) {
+  if (wagering === 'unsettled') {
+    // The starting balance already reflects this pending stake.
+    const id = '260615002010';
+    book.bets.set(id, {id, category:'Sports', name:'Manila vs Cebu', pick:'Manila', odds:2,
+      stake:10, status:'Open', valid:true, at:base.at});
+    book.unsettled++;
+  }
+  for (const sample of base.examples) {
     const promo = getPromotion(sample.promoId);
     award(book, 'example:' + promo.id, 'Promotion', promo.title, {...sample, claimDays:sample.claimDays ?? rewardConfig.claimDays}, base.at - sample.hoursAgo * 3600000, true);
   }
@@ -290,15 +431,43 @@ function readBook(state, at) {
     applyTransfer(book, record, base.rules, base.promo, recordTime(record, base.at), true);
   }
   if (base.verification === 'approved') progress(book, 'kyc', 1, base.rules.kyc, base.at);
+  if (profile?.checkedIn) progress(book, 'check-in', 1, base.rules['check-in'], base.at, true);
+  // A debit must not reduce funds that were available to a *past* bet or
+  // withdrawal. Replay postings in journal order, between the wallet events.
+  let cursor = 0;
+  function applyPostingsBefore(event) {
+    while (cursor < affiliate.postings.length) {
+      const entry = affiliate.postings[cursor];
+      if (event && (entry.afterSequence == null ? entry.at >= event.at : entry.afterSequence >= event.sequence)) break;
+      book.balance = cash(book.balance + entry.amount);
+      checkBalance(book, entry.at);
+      cursor++;
+    }
+  }
   for (const event of actionsIn(rewardAccountPrefix(state) + 'event:')) {
+    applyPostingsBefore(event);
     // A legacy preview clock can rewind. Recover terminal journal actions
     // without letting a later event pull VIP funds or XP into the past.
     syncVipAwards(book, Math.min(event.at, at));
+    syncInviteAwards(book, Math.min(event.at, at));
     apply(book, event);
+    checkBalance(book, event.at);
     book.sequence = event.sequence;
   }
+  applyPostingsBefore();
   syncVipAwards(book, at);
+  syncInviteAwards(book, at);
+  checkBalance(book, at);
   return book;
+}
+
+// Read both wallets at commit time, even if the recipient's other tab has
+// not refreshed Affiliate yet. Never create an account just to credit it.
+export function walletCheckpoint(user, now) {
+  const state = {scenario:user.scenario, ledgerAccount:user.key, loggedIn:true};
+  if (!read(rewardAccountPrefix(state) + 'opening')) return {balance:user.balance, sequence:0};
+  const {balance, sequence} = readBook(state, now);
+  return {balance, sequence};
 }
 
 function available(book) {
@@ -339,10 +508,16 @@ function visibleBook(state, book, now) {
     .map(record => ({rewardId: record.id, amount: record.wageringRequired, createdAt: record.claimedAt}));
   const midnight = Date.parse(dayOf(now) + 'T00:00:00+08:00') + dayMs;
   state.balance = book.balance;
+  state.wagering = wageringView(book.wagering, now);
   state.records = transfers;
   state.processing = transfers.some(record => record.status === 'Processing');
   state.bets = [...book.bets.values()].sort((a, b) => b.at - a.at);
   state.verificationStatus = book.verification;
+  if (state.kyc && ['review','approved'].includes(book.verification) && state.kyc.review !== book.verification) {
+    if (state.kyc.submission) state.kyc.review = book.verification;
+    else state.kyc = newVerification(state.scenario, book.verification);
+    state.accountRevision = (state.accountRevision ?? 0) + 1;
+  }
   state.verifiedAt = book.verifiedAt;
   state.pendingVerification = book.verification === 'review';
   state.vipView = vipSnapshot(book.vip);
@@ -350,17 +525,20 @@ function visibleBook(state, book, now) {
   state.rewardView = {
     tasks, records: records.sort((a, b) => (b.claimedAt ?? b.earnedAt) - (a.claimedAt ?? a.earnedAt)),
     pendingCount: pending.length,
-    nextChangeAt: Math.min(midnight, ...pending.map(record => record.expiresAt),
+    nextChangeAt: Math.min(midnight, book.invite.view.nextChangeAt, ...pending.map(record => record.expiresAt),
       ...state.vipView.locked.filter(record => record.status === 'locked').map(record => record.availableAt)),
     wageringRequirements: requirements,
     wageringRequired: cash(requirements.reduce((sum, item) => sum + item.amount, 0)),
   };
+  state.inviteView = {...book.invite.view, records: records.filter(record => record.sourceType === 'Referral')};
   return state.rewardView;
 }
 
 export function syncRewards(state, now = rewardNow()) {
   if (state.loggedIn) return visibleBook(state, readBook(state, now), now);
   state.vipView = null;
+  state.wagering = null;
+  state.inviteView = null;
   state.bets = [];
   state.rewardView = {tasks: [], records: [], pendingCount: 0, nextChangeAt: null, wageringRequired: 0, wageringRequirements: []};
   return state.rewardView;
@@ -407,8 +585,11 @@ export function recordTransfer(state, record, now = rewardNow()) {
   const book = readBook(state, now), previous = book.transfers.get(record.id);
   if (previous && (previous.status !== 'Processing' || record.status !== 'Completed' ||
       previous.amount !== record.amount || previous.kind !== record.kind)) return false;
-  if (!previous && (state.restricted || book.verification === 'review' ||
-      (record.kind === 'Withdrawal' && record.amount > available(book)))) return false;
+  if (!previous) {
+    if (state.restricted) return false;
+    if (record.kind === 'Withdrawal' &&
+        (book.verification !== 'approved' || record.amount > available(book) || wageringView(book.wagering, now).remaining > 0)) return false;
+  }
   const event = {type: 'transfer', record, at: now, rules: rulesFor(['withdrawal', 'starter-deposit', 'daily-deposit']), promo: depositTerms()};
   return append(state, book, event, 'transfer:' + record.id + ':' + record.status);
 }

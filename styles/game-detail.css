@@ -56,7 +56,7 @@
 .gs-tools-area { position:absolute; inset:6px 6px calc(var(--nav-clearance) + var(--safe-bottom)); pointer-events:none; }
 .gs-tools-trigger { pointer-events:auto; touch-action:none; user-select:none; position:absolute; width:46px; height:46px; border-radius:13px; background:radial-gradient(circle,#fafafa 0 30%,#ced0d1 32% 40%,#989b9e 42% 51%,transparent 54%),rgba(23,25,29,.78); box-shadow:0 1px 5px #0004; }
 .gs-loading,.gs-state { flex:1; display:grid; place-content:center; gap:14px; }
-#app:has(.game-session[data-fullscreen=true]) { width: 100%; max-width: none; height: var(--visible-height,100dvh); max-height:none; inset: var(--visible-top,0px) 0 auto; transform: none; }
+:where(html:not([data-readmode="2"])) #app:has(.game-session[data-fullscreen=true]) { width: 100%; max-width: none; height: var(--visible-height,100dvh); max-height:none; inset: var(--visible-top,0px) 0 auto; transform: none; }
 #app:has(.game-session[data-fullscreen=true]) :is(#header,#dock) { display: none; }
 #app-base:has(.game-session[data-fullscreen=true]) { padding:0; }
 .game-session[data-fullscreen=true] .gs-tools-area { inset:max(6px,var(--safe-top)) max(6px,var(--safe-right)) max(6px,var(--safe-bottom)) max(6px,var(--safe-left)); }

@@ -1,0 +1,140 @@
+/* Invite Friends uses the existing lobby, reward list and account dialog controls. */
+.invite-page { container-type:inline-size; --invite-gap:12px; }
+.invite-page .page-heading .shelf-all { font-size:14px; }
+.invite-banner {
+  position:relative; isolation:isolate; display:flex; align-items:center;
+  border-radius:var(--radius); overflow:hidden; background:#011e20; aspect-ratio:1200/452;
+}
+.invite-banner img { position:absolute; z-index:-1; inset:0 0 0 auto; width:95%; height:100%; object-fit:cover; object-position:left; mask-image:linear-gradient(to right, transparent, black 25%); }
+.invite-banner > div { display:grid; padding:10px 0 10px 4.5%; line-height:1.25; font-size:clamp(12px,3.85cqw,17px); font-weight:620; }
+.invite-banner strong { font:900 clamp(32px,10.5cqw,48px)/1.12 var(--display); letter-spacing:-.055em; color:#ffdb89; }
+.invite-banner b { font-weight:800; color:#ffdb89; font-size:1.18em; }
+.invite-banner span + span { margin-top:2.8cqw; font-size:min(.96em,3.7cqw); }
+.invite-share.ac-pane {
+  display:block; margin-top:var(--invite-gap); padding:4px 14px 14px; background:var(--surface); border-radius:var(--radius);
+}
+.ac-pane .invite-field {
+  display:flex; align-items:center; gap:8px; min-width:0; width:100%; min-height:58px;
+  padding:8px 0; text-align:left; line-height:1.3;
+}
+.invite-field + .invite-field { border-top:1px solid var(--line); }
+.invite-field > span:first-child { min-width:0; flex:1; }
+.invite-field small { display:block; color:var(--muted); font-size:12px; margin-bottom:3px; }
+.invite-field strong { display:block; font-size:14px; font-weight:580; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.invite-field[data-value=code] strong { font-weight:720; letter-spacing:.05em; }
+.invite-copy-icon {
+  flex:none; display:grid; place-items:center; height:34px; width:36px;
+  border-radius:8px; background:var(--control); color:var(--text);
+}
+.invite-field.copied .invite-copy-icon { color:var(--success); }
+.invite-field.copied .ui-icon:first-child, .invite-field:not(.copied) .ui-icon:last-child { display:none; }
+.invite-actions { display:grid; grid-template-columns:minmax(max-content, 2fr) minmax(0,3fr); gap:8px; margin-top:8px; }
+.invite-actions .ac-secondary { border-radius:10px; font-size:14px; }
+.invite-actions .ac-primary { border-radius:10px; }
+.layer-enter .sheet.centered:has(.invite-qr) { animation-name:invite-qr-in; }
+@keyframes invite-qr-in { from { opacity:0; } }
+.invite-qr.ac-pane { justify-items:center; grid-template-columns:minmax(0,1fr); }
+.invite-qr:has(.loading-mark) { min-height:428px; align-content:center; }
+.invite-qr .invite-code-image { width:min(100%,232px); height:auto; border-radius:var(--radius); image-rendering:pixelated; }
+.invite-qr .invite-field { width:min(100%,232px); padding:0; min-height:44px; }
+.invite-qr .ac-primary { width:100%; }
+.invite-mechanism { display:grid; grid-template-columns:minmax(0, .91fr) minmax(0,1.09fr); gap:8px; margin-top:var(--invite-gap); }
+.invite-mechanism > section {
+  display:flex; flex-direction:column; padding:14px 12px 12px; border-radius:var(--radius);
+  color:var(--muted); background:var(--surface); font-size:13px; line-height:1.35;
+}
+.invite-mechanism .invite-bonus { background:color-mix(in srgb, var(--pending) 8%, var(--surface)); }
+.invite-mechanism .unlocked { background:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.invite-mechanism h2 { font-size:clamp(13px,4.05cqw,16px); font-weight:680; letter-spacing:-.025em; color:var(--text); }
+.invite-rate { display:flex; align-items:center; flex-wrap:wrap; gap:2px 6px; margin:7px 0 4px; }
+.invite-rate strong { color:var(--text); font-size:30px; font-weight:760; line-height:1.15; letter-spacing:-.04em; overflow-wrap:anywhere; }
+.invite-rate span { font-size:12px; display:flex; gap:3px; align-items:center; font-weight:600; }
+.unlocked .invite-rate strong, .unlocked .invite-rate span { color:var(--accent); }
+.invite-bonus .invite-rate, .invite-bonus .invite-rate strong { color:var(--pending); }
+.invite-bonus .invite-rate { justify-content:space-between; }
+.invite-mechanism .invite-bonus button {
+  display:flex; align-items:center; gap:3px; min-height:var(--tap); margin:auto 0 -6px;
+  color:var(--text); font-size:13px; font-weight:620;
+}
+.invite-estimate { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px; }
+.invite-estimate b { font-size:15px; color:var(--text); }
+.invite-commission .invite-next { margin-top:8px; font-size:12px; }
+.invite-next time { color:var(--text); }
+.invite-progress { display:flex; align-items:center; gap:8px; margin:2px 0 4px; }
+.invite-progress > div { display:flex; flex:1; gap:4px; }
+.invite-progress i { flex:1; background:var(--line); height:6px; border-radius:2px; }
+.invite-progress .filled { background:var(--accent); }
+.invite-section { margin-top:22px; }
+.invite-section > h2 { margin-bottom:12px; font-size:20px; line-height:1.25; font-weight:710; letter-spacing:-.03em; }
+.invite-earnings { padding:16px 16px 0; border-radius:var(--radius); background:var(--surface); }
+.invite-earnings, .invite-stats { font-size:13px; color:var(--muted); }
+.invite-total { display:grid; gap:3px; }
+.invite-total strong { color:var(--text); font-size:30px; letter-spacing:-.04em; font-weight:720; line-height:1.2; overflow-wrap:anywhere; }
+.invite-breakdown { margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.invite-breakdown dd { color:var(--text); margin-top:2px; font-size:17px; font-weight:660; overflow-wrap:anywhere; }
+.invite-pending { min-height:52px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 8px; }
+.invite-pending b { color:var(--text); padding-left:4px; }
+.invite-pending [data-action] { color:var(--accent); font-size:13px; font-weight:660; min-height:44px; }
+.invite-stats { display:grid; grid-template-columns:.85fr 1fr 1.25fr; padding:16px 12px; border-radius:var(--radius); background:var(--surface); }
+.invite-earnings .invite-stats { border-radius:0; border-top:1px solid var(--line); padding:14px 0 16px; }
+.invite-stats div { display:flex; flex-direction:column-reverse; justify-content:flex-end; gap:4px; text-align:center; padding-inline:6px; }
+.invite-stats div + div { border-left:1px solid var(--line); }
+.invite-stats dt { font-size:12px; line-height:1.3; }
+.invite-stats dd { color:var(--text); font-weight:700; font-size:21px; line-height:1.15; }
+.invite-entries { margin-top:var(--invite-gap); }
+.invite-entries .ac-rows { border:none; }
+.invite-entries .ac-row strong { font-size:15px; }
+.invite-faq > div + div { border-top:1px solid var(--line); }
+.invite-faq button { min-height:52px; padding:10px 0; display:flex; gap:12px; width:100%; text-align:left; align-items:center; justify-content:space-between; font-size:14px; font-weight:600; }
+.invite-faq .ui-icon, .invite-friend .invite-line > svg { color:var(--quiet); transition:transform var(--motion); }
+.invite-page [aria-expanded=true] .ui-icon { transform:rotate(180deg); }
+.invite-faq p, .invite-rules p { color:var(--muted); font-size:14px; line-height:1.5; }
+.invite-faq p { padding-bottom:16px; }
+.invite-rules { display:grid; gap:18px; }
+.invite-rules h3 { font-size:15px; margin-bottom:4px; }
+.invite-criteria p { font-size:14px; color:var(--muted); }
+.invite-page > .invite-stats { margin-bottom:12px; }
+.invite-page .reward-tabs { justify-content:space-between; gap:8px; margin-bottom:12px; }
+.invite-page .category-tab:focus-visible { outline-offset:-2px; }
+.invite-friend, .invite-receipt { min-width:0; padding:0 14px; border-radius:var(--radius); background:var(--surface); }
+.invite-friend > button, .invite-summary {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:5px; width:100%; text-align:left;
+  padding:14px 0; color:var(--muted); font-size:13px; overflow-wrap:anywhere;
+}
+.invite-line { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.invite-line > strong:first-child { margin-right:auto; }
+.invite-line > span { text-align:right; color:var(--text); }
+.invite-line strong { color:var(--text); font-size:15px; font-weight:680; }
+.invite-joined { font-size:12px; margin-bottom:6px; }
+.invite-state { color:var(--muted); font-size:12px; font-weight:640; }
+.invite-state.pending { color:var(--pending); }
+.invite-state.qualified, .invite-state.claimed { color:var(--success); }
+.invite-check { display:grid; gap:6px; padding:12px 0 14px; font-size:13px; border-top:1px solid var(--line); }
+.invite-check > span { display:flex; gap:8px; align-items:center; }
+.invite-check .ui-icon, .invite-check p { color:var(--muted); }
+.invite-check .met .ui-icon { color:var(--success); }
+.invite-check p { margin-top:4px; font-size:12px; }
+.invite-dates { display:flex; gap:8px; margin-bottom:12px; }
+.invite-dates button:first-child { display:flex; align-items:center; gap:8px; flex:1; min-height:44px; background:var(--input); padding-inline:12px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
+.invite-dates button:first-child svg:last-child { margin-left:auto; }
+.invite-calendar .tx-workspace { display:flex; gap:0; }
+.invite-page .invite-summary { font-size:12px; padding-bottom:4px; }
+.invite-summary strong + strong { color:var(--accent); font-size:17px; }
+.invite-receipt-foot { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; padding-bottom:8px; min-height:48px; font-size:12px; color:var(--muted); }
+.invite-receipt-foot button.reward-action { margin-left:auto; border-radius:22px; }
+@container (max-width:335px) {
+  .invite-mechanism > section { padding-inline:9px; font-size:12px; }
+  .invite-rate strong { font-size:26px; }
+  .invite-rate span { font-size:11px; }
+  .invite-bonus .invite-rate > svg { width:21px; }
+  .invite-earnings { padding-inline:12px; }
+  .invite-stats div { padding-inline:3px; }
+  .invite-page .category-tab { font-size:13px; }
+  .invite-pending [data-action] { font-size:12px; }
+}
+@media (hover:hover) {
+  .invite-field:hover .invite-copy-icon { color:var(--accent); }
+  .invite-faq button:hover, .invite-friend button:hover strong, .invite-summary:hover strong { color:var(--accent); }
+  .invite-bonus button:hover, .invite-pending button:hover { text-decoration:underline; }
+  .invite-share .ac-primary:hover, .invite-share .ac-secondary:hover, .invite-qr a:hover { filter:brightness(1.08); }
+}

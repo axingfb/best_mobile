@@ -46,14 +46,23 @@ export const vipTiers = [
   }},
 ];
 
-// Edit lifetimeWagers to switch a preview account's starting tier.
-// These totals already include Sports weighting and should not be multiplied again.
+// Starting XP for each tier, shared with the replayable preview scenarios.
+// Sports weighting is already included in these totals.
+export const vipTierExamples = {
+  none:     {lifetimeWagers: 10,    monthlyWagers: 10},
+  bronze:   {lifetimeWagers: 420,   monthlyWagers: 60},
+  silver:   {lifetimeWagers: 690,   monthlyWagers: 90},
+  gold:     {lifetimeWagers: 1220,  monthlyWagers: 220},
+  platinum: {lifetimeWagers: 4400,  monthlyWagers: 920},
+  diamond:  {lifetimeWagers: 13500, monthlyWagers: 2050},
+};
+
 export const vipPreviewAccounts = {
-  recent:        {lifetimeWagers: 10,  monthlyWagers: 10},
-  'vip-silver':  {lifetimeWagers: 690,   monthlyWagers: 90},
-  'vip-gold':    {lifetimeWagers: 1220,  monthlyWagers: 220},
-  vip:           {lifetimeWagers: 4400,  monthlyWagers: 920},
-  'vip-diamond': {lifetimeWagers: 13500, monthlyWagers: 2050},
+  recent:        vipTierExamples.none,
+  'vip-silver':  vipTierExamples.silver,
+  'vip-gold':    vipTierExamples.gold,
+  vip:           vipTierExamples.platinum,
+  'vip-diamond': vipTierExamples.diamond,
   'vip-join':    {lifetimeWagers: 299,   monthlyWagers: 299},
   'vip-week':    {lifetimeWagers: 650,   monthlyWagers: 0},
   'vip-restore': {lifetimeWagers: 1400,  monthlyWagers: 200},

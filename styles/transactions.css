@@ -31,6 +31,11 @@
 .tx-record-head [data-direction="credit"] { color:var(--success); }
 .tx-record-head [data-direction="debit"] { color:var(--danger); }
 .tx-record-head strong:last-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.tx-record:has(.tx-commission) .tx-record-head { flex-wrap:wrap; }
+.tx-record .tx-commission { display:grid; gap:4px; margin-top:8px; padding-block:8px; border-block:1px solid var(--line); font-size:13px; }
+.tx-commission > div { display:flex; gap:8px; justify-content:space-between; }
+.tx-commission dt { color:var(--muted); flex:none; }
+.tx-commission dd { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; text-align:right; }
 .tx-record-meta { margin-top:4px; color:var(--muted); font-size:12px; }
 .tx-badge { padding:2px 7px; border-radius:6px; background:var(--input); }
 .tx-badge[data-tone="success"] { color:var(--success); }
@@ -40,6 +45,8 @@
 .tx-order { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; }
 .tx-order code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tx-order .icon-button { margin-left:auto; }
+.tx-order .tx-reward-detail { min-height:var(--tap); padding-inline:8px; color:var(--accent); font-size:14px; font-weight:650; }
+@media (hover:hover) { .tx-order .tx-reward-detail:hover { color:var(--text); } }
 .tx-month-nav { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; gap:6px; align-items:center; }
 .tx-visible-month { text-align:center; font-weight:650; }
 .tx-weekdays,.tx-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center; }

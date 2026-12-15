@@ -26,7 +26,7 @@ export const termsPolicy = {
     {
       title: 'Verification and account restrictions',
       paragraphs: [
-        'Account & Security shows the verification status of your profile. While a verification request is under review, wallet transfers and play using the account balance are paused.',
+        'Check your KYC status in Account → Security. You can deposit before approval. Withdrawals require KYC approval, and play using the account balance is paused during review.',
         'A protection restriction can also pause activity on a profile. Use [support] if you need help understanding the notice.',
       ],
     },
@@ -49,7 +49,7 @@ export const termsPolicy = {
       title: 'Deposits and withdrawals',
       paragraphs: [
         'The wallet displays amounts in Philippine pesos (PHP). Deposit and Withdraw let you try a payment flow with the methods shown. Submitting a request creates a sample transaction in S Bet. No funds move through a bank or e-wallet.',
-        'Check the payment method, amount and available balance before submitting. A withdrawal must fit within the amount marked Available to withdraw. An existing request under review can reduce that amount.',
+        'Check your payment method and amount before submitting. Pending withdrawals reserve part of your balance. Open Wagering Requirements next to your balance to check your progress.',
       ],
     },
     {

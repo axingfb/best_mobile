@@ -23,7 +23,7 @@ export function mountSportsbook(main, reset = false) {
   const frame = document.createElement('iframe');
   frame.className = 'sportsbook-frame';
   frame.title = 'Betby Sportsbook demo';
-  frame.allowFullscreen = true;
+  frame.allowFullscreen = document.documentElement.dataset.readmode !== '2';
   frame.addEventListener('load', () => loading.remove(), {once: true});
   frame.src = demoUrl;
   stage.append(frame);

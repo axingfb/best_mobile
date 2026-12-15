@@ -1,0 +1,63 @@
+/* Loaded before first paint only for ?readmode=2. The prototype keeps its own viewport. */
+html[data-readmode="2"] body {
+  display: grid;
+  grid-template-columns: clamp(450px, 34vw, 500px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  position: fixed;
+  top: var(--visible-top, 0px);
+  height: var(--visible-height, 100dvh);
+  overflow: hidden;
+}
+html[data-readmode="2"] #app {
+  grid-area: 1 / 1;
+  position: relative;
+  place-self: center;
+  inset: auto;
+  transform: none;
+  width: min(100%, var(--frame-width));
+  height: min(100%, var(--frame-height));
+  margin: 0;
+  contain: layout paint;
+}
+#reader {
+  grid-area: 1 / 2;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: #fff;
+  border-left: 1px solid #dce1e5;
+  color-scheme: light;
+}
+#review-switch { display: none; }
+@media (max-width: 859px) {
+  html[data-readmode="2"] body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #review-switch {
+    grid-area: 1 / 1;
+    display: flex;
+    justify-content: center;
+    padding-top: var(--safe-top);
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  #review-switch button {
+    min-height: var(--tap);
+    min-width: 88px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    border-bottom: 2px solid transparent;
+  }
+  #review-switch button[aria-pressed=true] { color: var(--accent); border-color: currentColor; }
+  #review-switch button:focus-visible { outline-offset: -3px; }
+  html[data-readmode="2"] #app, #reader {
+    grid-area: 2 / 1;
+    --safe-top: 0px;
+    border: 0;
+  }
+  /* Keep both scroll containers laid out, including inputs and open overlays. */
+  body:not([data-review-view="document"]) #reader,
+  body[data-review-view="document"] #app { visibility: hidden; pointer-events: none; }
+}

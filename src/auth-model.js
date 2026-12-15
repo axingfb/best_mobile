@@ -1,3 +1,5 @@
+import {bindInvite} from './invite-identity.js';
+
 // Local prototype only. Accounts survive a refresh and each OTP belongs to one phone and purpose.
 export const returningPhone = '+639050000111';
 export const demoCode = '111111';
@@ -85,8 +87,12 @@ export function setAccountNickname(input, nickname) {
   return publicAccount(updated);
 }
 
-function createAccount(phone) {
+function createAccount(phone, {referralCode, registeredAt = Date.now()} = {}) {
   const memberId = 'SB-' + Number(phone.slice(3)).toString(36).toUpperCase();
+  const invitation = referralCode?.trim().toUpperCase();
+  if (invitation && !bindInvite(memberId, invitation, registeredAt)) {
+    throw Object.assign(new Error('Check the referral code or leave it blank.'), {field:'referral'});
+  }
   const record = {phone, memberId, displayName: 'Player ' + phone.slice(-4), scenario: 'new-player'};
   write('account:' + phone, record);
   return publicAccount(record);
@@ -146,7 +152,7 @@ export function sendCode(purpose, input) {
   return publicChallenge(challenge);
 }
 
-export function verifyCode(purpose, input, code, challengeId) {
+export function verifyCode(purpose, input, code, challengeId, invitation) {
   const phone = normalizePhone(input);
   const key = challengeKey(purpose, phone);
   const challenge = read(key);
@@ -158,13 +164,16 @@ export function verifyCode(purpose, input, code, challengeId) {
   if (code !== demoCode || (purpose === 'reset' && (!account || account.memberId !== challenge.memberId))) {
     throw new Error('Incorrect code. Check the number and try again.');
   }
-  write(key, null);
   if (purpose === 'reset') {
+    write(key, null);
     const proof = Object.freeze({phone});
     resetProofs.set(phone, proof);
     return {proof};
   }
-  return {account: account || createAccount(phone), isNew: !account};
+  // Validate a new referral before consuming the OTP so a typo is recoverable.
+  const signedIn = account || createAccount(phone, invitation);
+  write(key, null);
+  return {account:signedIn, isNew:!account};
 }
 
 export function passwordError(password) {
@@ -185,6 +194,44 @@ async function passwordHash(password, salt) {
   const key = await subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = await subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: bytes, iterations: 120000}, key, 256);
   return hex(new Uint8Array(bits));
+}
+
+// Wallet credentials belong to the same local account as its cash ledger.
+// A changed PIN always supersedes the fixture, including after a profile switch.
+const walletKey = state => 'wallet:' + (state.ledgerAccount || state.scenario);
+const walletFixture = state => state.demoProfile?.walletPasswordSet ?? ['affiliate-a', 'affiliate-b'].includes(state.scenario);
+export function hasWalletPassword(state) {
+  const record = read(walletKey(state));
+  return record ? Boolean(record.hash) : walletFixture(state);
+}
+
+// Preview-only control for testing initial setup. Never discard a PIN the
+// user chose in Account > Security.
+export function clearWalletPassword(state) {
+  if (!walletFixture(state) || read(walletKey(state))?.hash) return false;
+  write(walletKey(state), {unset:true});
+  state.passwordsSet.wallet = false;
+  return true;
+}
+
+export async function setWalletPassword(state, value) {
+  if (!/^\d{6}$/.test(value)) throw new Error('Enter exactly 6 digits.');
+  const key = walletKey(state);
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  const hash = await passwordHash(value, salt);
+  if (key !== walletKey(state)) throw new Error('Account changed. Try again.');
+  write(key, {salt, hash});
+}
+
+export async function verifyWalletPassword(state, value) {
+  if (!/^\d{6}$/.test(value)) throw new Error('Enter exactly 6 digits.');
+  const key = walletKey(state);
+  const credential = read(key);
+  const matches = credential ? credential.hash && await passwordHash(value, credential.salt) === credential.hash
+    : walletFixture(state) && value === '123456';
+  if (!matches || key !== walletKey(state) || credential?.hash !== read(key)?.hash) {
+    throw new Error('Incorrect wallet password. Try again.');
+  }
 }
 
 export async function loginWithPassword(input, password) {

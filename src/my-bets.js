@@ -52,7 +52,7 @@ const sportsDemo = [
 const combinedOdds = legs => legs.reduce((odds, leg) => odds * leg.odds, 1);
 
 function bets(state) {
-  const samples = state.scenario === 'new-player' && !state.ledgerAccount ? [] : [
+  const samples = state.scenario === 'new-player' || state.demoProfile?.sampleHistory === false ? [] : [
     ...casinoDemo.map((bet, i) => ({...bet, id:'2606110010' + String(i).padStart(2,'0'), at:placed - bet.hours * hour})),
     ...sportsDemo.map((bet, i) => {
       const at = placed - bet.hours * hour;

@@ -33,7 +33,7 @@ function pageHeading(title) {
   return `<header class="page-heading"><h1>${title}</h1></header>`;
 }
 
-function tabs(labels, active, action, name) {
+export function tabs(labels, active, action, name) {
   return `<div class="category-strip reward-tabs" role="group" aria-label="${name}">
     ${Object.entries(labels).map(([value, label]) => `<button type="button" class="category-tab"
       data-action="${action}" data-value="${value}" aria-pressed="${active === value}">${label}</button>`).join('')}
@@ -51,7 +51,7 @@ function bonusTerms({amount, multiplier}) {
   return `<div class="task-payout"><strong>${peso(amount)} bonus</strong>${multiplier > 0 ? `<small>${multiplier}x wagering</small>` : ''}</div>`;
 }
 
-function claim(id, name, amount) {
+export function claim(id, name, amount) {
   return actionButton('reward-claim', id, 'Claim', true, `Claim ${peso(amount)} from ${name}`);
 }
 
@@ -116,16 +116,20 @@ function recordCard(ctx, record, retained) {
   const claimed = record.status === 'claimed';
   const locked = record.status === 'locked';
   const vip = record.sourceType === 'VIP';
+  const referral = record.sourceType === 'Referral';
   const stamp = new Date(locked ? record.availableAt : claimed ? record.claimedAt : record.expiresAt);
   const creditedLabel = vip ? 'Credited' : 'Auto-credited';
   const timeLabel = locked ? 'Available' : claimed ? (record.mode === 'auto' ? creditedLabel : 'Claimed') : pending ? 'Expires' : 'Expired';
   return `<li class="reward-card task-card" data-reward-status="${retained ? 'claimed' : record.status}" data-reward-id="${esc(record.id)}">
-    <span class="task-icon" role="img" aria-label="${esc(record.sourceType)}">${ctx.icon(vip ? 'star' : record.sourceType === 'Promotion' ? 'gift' : 'check-circle', 20)}</span>
+    <span class="task-icon" role="img" aria-label="${esc(record.sourceType)}">${ctx.icon(referral ? 'users-round' : vip ? 'star' : record.sourceType === 'Promotion' ? 'gift' : 'check-circle', 20)}</span>
     <div class="task-copy">
-      <h2>${esc(record.sourceName)}</h2>${bonusTerms(record)}${vip && record.periodLabel ? `<p class="reward-period">${esc(record.periodLabel)}</p>` : ''}
+      <h2>${esc(record.sourceName)}</h2>
+      ${referral ? `<div class="task-payout"><strong>${peso(record.amount)}</strong><small>${record.multiplier}× wagering</small></div>
+        <p class="reward-period">${esc(record.friendName || record.periodLabel)}</p>` : bonusTerms(record)}
+      ${vip && record.periodLabel ? `<p class="reward-period">${esc(record.periodLabel)}</p>` : ''}
     </div>
     ${pending || retained ? `<div class="task-controls">${retained ? '<button type="button" class="reward-action gd-secondary" disabled>Claimed</button>' : claim(record.id, record.sourceName, record.amount)}</div>` : ''}
-    <p class="reward-time">${timeLabel} <time datetime="${stamp.toISOString()}">${timeFormat.format(stamp)}${claimed || vip ? ' PHT' : ''}</time></p>
+    <p class="reward-time">${timeLabel} <time datetime="${stamp.toISOString()}">${timeFormat.format(stamp)}${claimed || vip || referral ? ' PHT' : ''}</time></p>
   </li>`;
 }
 

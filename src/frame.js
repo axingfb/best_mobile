@@ -4,7 +4,11 @@ import {categoryTabs} from './casino-discovery.js';
 import {escapeText} from './html.js';
 import {vipProgress, vipProgressBar} from './vip-page.js';
 
-export const pageNames = {home:'Home',casino:'Casino',sports:'Sports',promos:'Promos',tasks:'Tasks',rewards:'Rewards',inbox:'Inbox',vip:'VIP Club',faq:'FAQ',terms:'Terms of Use',privacy:'Privacy Policy',responsible:'Responsible Gaming'};
+export const pageNames = {home:'Home',casino:'Casino',sports:'Sports',promos:'Promos',tasks:'Tasks',rewards:'Rewards',inbox:'Inbox',vip:'VIP Club',faq:'FAQ',terms:'Terms of Use',privacy:'Privacy Policy',responsible:'Responsible Gaming',
+  invite:'Invite Friends', 'invite-friends':'My Friends', 'invite-history':'Reward History', 'invite-calendar':'Select time range', affiliate:'Affiliate',
+  'af-apply':'Affiliate Application', 'af-links':'Promotion Links', 'af-members':'Members', 'af-member':'Member Details',
+  'af-agents':'Sub-agents', 'af-agent':'Sub-agent Details', 'af-review':'Application', 'af-reports':'Reports',
+  'af-commission':'Commission', 'af-statement':'Statement'};
 export function icon(name, size=20) {
   return `<svg class="ui-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="assets/icons/lucide.svg#${name}"></use></svg>`;
 }
@@ -48,7 +52,7 @@ function membership(state) {
         <strong>${progress.total.toLocaleString('en-PH')} / ${progress.target.toLocaleString('en-PH')}</strong>
         <button type="button" class="menu-xp-help" data-action="menu-xp-help" aria-label="How wagers count toward VIP progress" aria-expanded="false" aria-controls="menu-xp-rules">${icon('circle-help', 17)}</button>
       </div>
-      <p class="menu-xp-rules" id="menu-xp-rules" hidden>Sports bets contribute 3x to VIP progress, other casino bets 1x. Voided bets excluded.</p>
+      <p class="menu-xp-rules overlay-hint" id="menu-xp-rules" hidden>Sports bets contribute 3x to VIP progress, other casino bets 1x. Voided bets excluded.</p>
     </div>
   </div>`;
 }
@@ -57,7 +61,6 @@ export function drawer(ctx) {
   const {state, pageParams, params} = ctx;
   const page = state.page;
   const sub = (label, action, value, active = false) => row(null, label, action, value, {sub:true, active});
-  const placeholder = (glyph, label) => row(glyph, label, 'menu-placeholder', label);
   function section(glyph, label, key, children, active) {
     const expanded = !!params[key];
     return row(glyph, label, 'menu-toggle', key, {
@@ -93,7 +96,8 @@ export function drawer(ctx) {
           attrs:pending ? `aria-label="Rewards, ${pending} to claim"` : '',
         })}
       </div>
-      <div class="menu-group">${placeholder('user', 'Referral')}${placeholder('layers', 'Affiliate')}</div>
+      <div class="menu-group">${state.inviteView?.agentAt ? '' : row('users-round', 'Invite Friends', 'nav', 'invite', {active:page.startsWith('invite')})}
+        ${row('layers', 'Affiliate', 'nav', 'affiliate', {active:page === 'affiliate' || page.startsWith('af-') || (!!state.inviteView?.agentAt && page.startsWith('invite'))})}</div>
       <div class="menu-group">
         ${row('headset', 'Live Support', 'menu-chat', '')}
         ${row('circle-help', 'FAQ', 'menu-faq', 'faq', {active:page === 'faq'})}
@@ -113,8 +117,8 @@ export function profile() {
   return `<section class="profile" role="dialog" aria-modal="true" aria-label="Player menu" tabindex="-1">${entries.map(([glyph, label, target]) => row(glyph, label, 'open', target)).join('')}</section>`;
 }
 export function sheet(title,body,type,depth) {
-  const full = ['preview','vip-samples','search'].includes(type);
+  const full = ['preview','vip-samples','af-demo','search'].includes(type);
   const returnButton = depth>1 && !['wallet','deposit','withdraw','my-bet-details','logout'].includes(type) ? backButton(icon):'';
-  const bottom = type === 'casino-filters' || type === 'kyc-options';
+  const bottom = type.endsWith('-filters') || ['af-link-editor','kyc-options','invite-share'].includes(type);
   return `<section class="sheet ${full?'full':bottom?'bottom':'centered'}${type === 'logout' ? ' logout-sheet' : ''}" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"><div class="sheet-head ${returnButton?'has-back':''}">${returnButton}<h2 id="sheet-title">${title}</h2>${type === 'logout' ? '' : closeButton}</div><div class="sheet-body">${body}</div></section>`;
 }

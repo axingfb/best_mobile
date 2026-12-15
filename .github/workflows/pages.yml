@@ -19,7 +19,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - run: node build-pages.mjs "$RUNNER_TEMP/pages"
+      - name: Build prototype and verify published Markdown
+        run: |
+          output="$RUNNER_TEMP/pages"
+          node build-pages.mjs "$output"
+          cmp REQUIREMENTS.md "$output/REQUIREMENTS.md"
+          cmp REQUIREMENTS.md "$output/releases/$GITHUB_SHA/REQUIREMENTS.md"
+          test "$(find "$output" -type f -iname '*.md' | wc -l)" -eq 2
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/pages

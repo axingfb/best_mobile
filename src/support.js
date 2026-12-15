@@ -7,7 +7,7 @@ const topics = {
   plinko: ['Plinko PF', 'PF stands for provably fair. A Plinko ball follows a path through the pegs to a slot at the bottom. For questions about a drop, include the row count, risk setting and final slot.'],
   roulette: ['Castle Roulette PF', 'PF stands for provably fair. A roulette round ends when the ball settles in a numbered pocket. Tell support your selection and the winning number if you need help reviewing a round.'],
   Wallet: ['Wallet records', 'Open Transactions from the player menu to review amounts, references and the status of each transfer.'],
-  Verification: ['Verification status', 'Account & Security shows your identity verification status. Wallet transfers are paused while verification is under review.'],
+  Verification: ['KYC status', 'Check your KYC status in Account → Security. You can deposit during review. Withdrawals require KYC approval.'],
   Protection: ['Account protection', 'Review your daily limit under Betting Limits. Open Responsible Gaming for public information and the Self-Exclusion portal.'],
   Membership: ['VIP membership', 'Open VIP Club from the menu to see your tier and rewards. Platinum and Diamond members can open VIP Support from their tier benefits.'],
   Transaction: ['Order review', 'A processing transfer stays in Transactions with its reference. Include that reference in your message if you need help with the transfer.'],

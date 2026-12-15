@@ -11,7 +11,7 @@ const tierName = id => tierById.get(id)?.name || 'Non-VIP';
 const icons = {cashback:'wallet', weekly:'calendar', upgrade:'trophy', halfMonth:'layers', monthly:'gift', daily:'clock', support:'headset'};
 
 function activeTier(ctx) {
-  const chosen = ctx.pageParams.vipAccount === ctx.state.scenario && tierById.get(ctx.pageParams.vipTier);
+  const chosen = ctx.pageParams.vipAccount === (ctx.state.ledgerAccount || ctx.state.scenario) && tierById.get(ctx.pageParams.vipTier);
   return chosen || tierById.get(ctx.state.vipView.tier) || vipTiers[0];
 }
 

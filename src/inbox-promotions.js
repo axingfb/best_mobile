@@ -1,5 +1,5 @@
 import {getPromotion} from './promo-data.js';
-import {vipPreviewAccounts, vipTiers} from './vip-config.js';
+import {openingMember} from './vip-model.js';
 
 const hour = 3600000;
 // Campaigns without a recipient list go to all existing members.
@@ -37,8 +37,7 @@ const campaigns = [
 export function promotionMessages(state, seedAt) {
   if (!state.loggedIn || state.scenario === 'new-player') return [];
   // Use the tier when the sample history began. A later downgrade keeps delivered mail.
-  const openingXp = vipPreviewAccounts[state.scenario]?.lifetimeWagers || 0;
-  const tier = vipTiers.findLast(item => openingXp >= item.threshold)?.id;
+  const {tier} = openingMember(state.scenario, state.demoProfile?.vip);
   return campaigns
     .filter(item => (!item.tiers || item.tiers.includes(tier)) &&
       (!item.members || item.members.includes(state.memberId)))

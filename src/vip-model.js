@@ -1,4 +1,4 @@
-import {vipBenefits, vipConfig, vipPreviewAccounts, vipScenarios, vipTiers} from './vip-config.js';
+import {vipBenefits, vipConfig, vipPreviewAccounts, vipScenarios, vipTierExamples, vipTiers} from './vip-config.js';
 
 const hour = 3600000;
 const day = 24 * hour;
@@ -166,30 +166,42 @@ export function vipSnapshot(model) {
   };
 }
 
-function openingMember(scenario) {
-  const {lifetimeWagers = 0, monthlyWagers = 0} = vipPreviewAccounts[scenario] || {};
-  const tier = vipTiers.findLast(item => lifetimeWagers >= item.threshold)?.id || 'none';
-  return {tier, lifetimeXp:lifetimeWagers, monthlyXp:Math.min(monthlyWagers, lifetimeWagers)};
+// Member cards, rewards and initial inbox messages must agree on the opening tier.
+export function openingMember(scenario, vipOverride) {
+  const id = vipOverride?.tier;
+  const selected = Object.hasOwn(vipTierExamples, id) ? vipTierExamples[id] : null;
+  const {lifetimeWagers = 0, monthlyWagers = 0} = selected ?? vipPreviewAccounts[scenario] ?? {};
+  const lifetime = Number.isFinite(vipOverride?.lifetimeXp) ? round(vipOverride.lifetimeXp) : lifetimeWagers;
+  const monthly = Number.isFinite(vipOverride?.monthlyXp) ? round(vipOverride.monthlyXp) : monthlyWagers;
+  // An explicit tier takes precedence over stale XP when switching profiles.
+  const minimum = selected ? byId[id]?.threshold ?? 0 : 0;
+  const next = selected && vipTiers[tierIndex(id) + 1];
+  const lifetimeXp = Math.max(minimum, Math.min(lifetime, next ? round(next.threshold - 0.01) : Infinity));
+  const tier = vipTiers.findLast(item => lifetimeXp >= item.threshold)?.id || 'none';
+  return {tier, lifetimeXp, monthlyXp:Math.max(0, Math.min(monthly, lifetimeXp))};
 }
 
-export function createVipModel(scenario, openedAt) {
+export function createVipModel(scenario, openedAt, vipOverride) {
   const demo = vipScenarios.find(sample => sample.id === scenario);
   const initialAt = demo?.at ?? openedAt;
+  // A custom member has their own monthly activity, independent of demo fixtures.
+  const fixture = vipOverride?.tier != null || vipOverride?.lifetimeXp != null || vipOverride?.monthlyXp != null
+    ? null : scenario;
   // Start the noon fixture just before cutoff so the ordinary settlement path
   // locks its three completed periods using the previous day's account data.
-  const at = scenario === 'vip-release' ? periodFor('daily', initialAt).start - 1 : initialAt;
-  const account = openingMember(scenario);
+  const at = fixture === 'vip-release' ? periodFor('daily', initialAt).start - 1 : initialAt;
+  const account = openingMember(scenario, vipOverride);
   const model = {
     ...account, highestTier: account.tier, protectedMonth: null, now: at,
     periods: Object.fromEntries(cycles.map(kind => [kind, periodFor(kind, at)])),
     awards: new Map(), settlements: new Map(), betIds: new Set(), tierChanges: [],
   };
-  if (scenario === 'vip-release') {
+  if (fixture === 'vip-release') {
     const bases = {cashback: 600, daily: 200, weekly: 600, halfMonth: 1400, monthly: 3200};
     for (const kind of cycles) model.periods[kind].base = bases[kind];
-  } else if (scenario === 'vip-restore') {
+  } else if (fixture === 'vip-restore') {
     for (const kind of cycles) model.periods[kind].base = 200;
-  } else if (scenario === 'vip-gold') {
+  } else if (fixture === 'vip-gold') {
     // Imported completed weeks give this existing account a pending and an
     // expired manual award without inventing a claim in the shared ledger.
     const recent = periodFor('weekly', model.periods.weekly.start - 1);

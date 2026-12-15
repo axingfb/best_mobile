@@ -1,62 +1,22 @@
 import {renderMyBets, renderBetDetails} from './my-bets.js';
-import {categoryNames, games, getGame} from './catalog.js';
+import {categoryNames, getGame} from './catalog.js';
 import {recordBet, recordTransfer, rewardNow, setRewardClock, setVerification, syncRewards} from './reward-ledger.js';
-import {vipScenarios} from './vip-config.js';
+import {scenarioOptions, limitSteps} from './player-profile.js';
 import {vipPreviewNow} from './vip-clock.js';
+import {inviteScenarios} from './invite-config.js';
+import {formatPesoAmount as peso} from './html.js';
 
-const fixtureGroups = [
-  ['guest', 'Guest', 'Signed out'],
-  ['recent', 'Returning player', 'Recent games available'],
-  ['new-player', 'New player', 'No previous transfers or bets'],
-  ['kyc-rejected', 'KYC rejected', 'Verification can be retried'],
-  ['unverified', 'Awaiting verification', 'Wallet verification in review'],
-  ['vip', 'Existing VIP', 'Platinum member'],
-  ['low-balance', 'Low balance', 'PHP 5 available to play'],
-  ['restricted', 'Restricted account', 'Wallet activity paused'],
-  ['processing', 'Order in progress', 'Withdrawal under review'],
-];
-
-export const scenarioOptions = fixtureGroups.map(([id, title, detail]) => ({id, title, detail}));
-const gameHistory = games.slice(0, 4).map(game => game.id);
-const vipGames = games.slice(0, 12).map(game => game.id);
 const cashSteps = [20, 100, 500, 5000, 10000, 100000];
 const channels = ['GCash', 'Maya', 'QR Ph'];
-const limitSteps = [100, 250, 500, 1000];
 const moneyFormat = new Intl.NumberFormat('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const money = value => 'PHP ' + moneyFormat.format(value);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => (
   {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]
 ));
 
-export function createScenario(id = 'recent', historyIds = gameHistory) {
-  const scenario = [...scenarioOptions, ...vipScenarios].some(option => option.id === id) ? id : 'recent';
-  const loggedIn = scenario !== 'guest';
-  const processing = scenario === 'processing';
-  const newPlayer = scenario === 'new-player';
-  const recentGames = scenario === 'vip' ? vipGames : historyIds;
-  const records = loggedIn && !newPlayer ? [
-    {id: 'SB-0412', kind: 'Deposit', amount: 500, status: 'Completed', stamp: '08 Dec 2026 · 14:20'},
-    {id: 'SB-0408', kind: 'Withdrawal', amount: 250, status: 'Completed', stamp: '06 Dec 2026 · 09:42'},
-  ] : [];
-  if (processing) records.unshift({
-    id: 'SB-0417', kind: 'Withdrawal', amount: 250, status: 'Processing', stamp: '09 Dec 2026 · 09:10',
-  });
-  return {
-    memberId: 'SB-0216', maskedPhone: '+63 905****111',
-    passwordsSet: {login:true, wallet:false},
-    scenario, loggedIn, restricted: scenario === 'restricted',
-    pendingVerification: scenario === 'unverified', processing,
-    verificationStatus: newPlayer || !loggedIn ? 'unverified' : scenario === 'unverified' ? 'review' : 'approved',
-    displayName: scenario === 'vip-gold' ? 'Alexandria Santiago Villanueva' : loggedIn ? 'Axing' : 'Guest', supportMessages: [], supportDraft: '',
-    balance: newPlayer ? 1000 : scenario === 'low-balance' ? 5 : loggedIn ? 2840.50 : 0, records, bets: [], limits: {daily: 500},
-    historyIds: ['recent', 'vip', 'processing'].includes(scenario) ? [...new Set(recentGames)] : [],
-    favorites: loggedIn && !newPlayer ? [...recentGames].reverse() : [],
-  };
-}
-
 const titles = {
   wallet: 'Wallet', records: 'Transactions', 'my-bets': 'My Bets', 'my-bet-details': 'Bet Details', account: 'Account', rewards: 'My Rewards',
-  limits: 'Betting Limits', logout: 'Log Out', login: 'Log in',
+  limits: 'Betting Limits', wagering: 'Wagering Requirements', logout: 'Log Out', login: 'Log in',
   support: 'Help & Support', preview: 'Local preview', record: 'Transaction details',
   deposit: 'Deposit', withdraw: 'Withdraw', verification: 'Account verification',
   rewardDetail: 'Reward details', 'bet-slip': 'Bet slip',
@@ -98,18 +58,15 @@ function statusOf(state) {
 function wallet(ctx, params = {}) {
   const state = ctx.state;
   if (!state.loggedIn) return locked(ctx);
-  const info = state.restricted ? notice(ctx, 'lock', 'Wallet paused', 'A protection restriction is active on this account.', 'ac-negative') :
-    state.pendingVerification ? notice(ctx, 'clock', 'Verification in review', 'Wallet transfers are paused during review.', 'ac-pending') :
-    availableBalance(state) < params.requiredWager ? notice(ctx, 'wallet', 'Insufficient balance', 'This game requires ' + moneyFormat.format(params.requiredWager) + ' per round.', 'ac-pending') : '';
   const kind = params.kind || 'Deposit';
+  const info = kind !== 'Deposit' ? '' :
+    state.restricted ? notice(ctx, 'lock', 'Wallet paused', 'A protection restriction is active on this account.', 'ac-negative') :
+    availableBalance(state) < params.requiredWager ? notice(ctx, 'wallet', 'Insufficient balance', 'This game requires ' + peso(params.requiredWager) + ' per round.', 'ac-pending') : '';
   const modes = ['Deposit', 'Withdrawal'].map(mode => button('ac-mode', mode,
     mode === 'Withdrawal' ? 'Withdraw' : mode, 'wallet-mode', `aria-pressed="${mode === kind}"`)).join('');
-  const withdrawable = '<div class="wallet-available"><span>Available to withdraw</span><b>' +
-    moneyFormat.format(availableBalance(state)) + '</b>' + button('ac-withdraw-help', '', ctx.icon('circle-help', 16),
-      'wallet-help', 'aria-label="About available withdrawal balance"') + '</div>';
-  return '<div class="ac-balance wallet-balance"><span>Balance</span><strong>' +
-    moneyFormat.format(state.balance) + '</strong>' + withdrawable +
-    (state.rewardView?.wageringRequired > 0 ? '<div class="wallet-wagering"><span>Bonus wagering required</span><b>' + money(state.rewardView.wageringRequired) + '</b></div>' : '') + '</div>' + info +
+  const wagering = button('ac-open', 'wagering', titles.wagering + ctx.icon('chevron-right', 16), 'wallet-wagering');
+  return '<div class="ac-balance wallet-balance"><span>Balance</span>' + wagering +
+    '<strong>' + peso(state.balance) + '</strong></div>' + info +
     '<div class="wallet-modes" role="group" aria-label="Transfer type">' + modes + '</div>' + transfer(ctx, params, kind);
 }
 
@@ -122,21 +79,50 @@ export function availableBalance(state) {
   return Math.max(0, state.balance - pendingWithdrawals(state));
 }
 
-function transferIssue(ctx, kind, amount) {
-  const state = ctx.state;
-  if (!state.loggedIn) return 'Please sign in to use the wallet.';
-  if (state.restricted) return 'This account has an active protection restriction.';
-  if (state.pendingVerification) return 'Your profile is awaiting verification.';
-  if (!/^\d+(?:\.\d{1,2})?$/.test(String(amount)) || Number(amount) <= 0 ||
-      !Number.isSafeInteger(Math.round(Number(amount) * 100))) return 'Enter a positive amount with up to two decimal places.';
-  if (kind === 'Withdrawal' && amount > availableBalance(state)) return 'This amount exceeds your available balance.';
-  return '';
+function withdrawalRestriction(state) {
+  if (state.restricted) return {
+    icon:'lock', message:'Withdrawals paused. Contact support.', action:'ac-open', value:'support',
+  };
+  if (state.verificationStatus !== 'approved') {
+    const message = state.pendingVerification ? 'KYC under review. Please wait.' :
+      state.kyc.review === 'rejected' ? 'Resubmit KYC to withdraw.' : 'Complete KYC to withdraw.';
+    return {icon:state.pendingVerification ? 'clock' : 'shield', message, action:'ac-withdraw-kyc'};
+  }
+  if (state.wagering?.remaining > 0) return {
+    icon:'info', message:'Wager <strong>' + peso(state.wagering.remaining) + '</strong> more to withdraw.',
+  };
+  return null;
+}
+
+function transferStatus(state, kind, amount) {
+  const restriction = kind === 'Withdrawal' && withdrawalRestriction(state);
+  let error = '';
+  if (amount && !restriction) {
+    if (!/^\d+(?:\.\d{1,2})?$/.test(String(amount)) || Number(amount) <= 0 ||
+        !Number.isSafeInteger(Math.round(Number(amount) * 100))) {
+      error = 'Enter a positive amount with up to two decimal places.';
+    } else if (kind === 'Withdrawal' && amount > availableBalance(state)) {
+      const pending = pendingWithdrawals(state);
+      error = pending && amount <= state.balance ? peso(pending) + ' is reserved for pending withdrawals.' :
+        'This amount exceeds your balance.';
+    }
+  }
+  return {restriction, error, disabled:state.restricted || !!restriction || !amount || !!error};
+}
+
+function withdrawalNotice(ctx, restriction) {
+  if (!restriction) return '';
+  const {icon, message, action, value} = restriction;
+  const label = ctx.icon(icon, 16) + '<span>' + message + '</span>';
+  return action
+    ? button(action, value, label + ctx.icon('chevron-right', 16), 'wallet-withdraw-notice')
+    : '<p class="wallet-withdraw-notice">' + label + '</p>';
 }
 
 function recordSummary(ctx, record) {
   return row(ctx, record.kind === 'Deposit' ? 'arrow-down-left' : 'arrow-up-right',
     record.kind, record.id, 'ac-record', record.id,
-    '<span class="ac-record-amount"><b>' + esc(money(record.amount)) + '</b><small class="' +
+    '<span class="ac-record-amount"><b>' + peso(record.amount) + '</b><small class="' +
     (record.status === 'Processing' ? 'ac-text-pending' : 'ac-text-positive') + '">' + esc(record.status) + '</small></span>');
 }
 
@@ -146,21 +132,20 @@ function transfer(ctx, params, kind) {
   const record = state.records.find(item => item.id === params.ref);
   if (record) return notice(ctx, 'check', 'Request recorded', 'You can track this sample in your records.') +
     '<div class="ac-rows">' + recordSummary(ctx, record) + '</div>';
-  if (state.restricted || state.pendingVerification) {
-    return button('ac-open', state.pendingVerification ? 'verification' : 'support', state.pendingVerification ? 'View verification' : 'Open Help & Support');
-  }
+  if (state.restricted && kind === 'Deposit') return button('ac-open', 'support', 'Open Help & Support');
   const channel = params.channel || channels[0];
   const amount = params.amount ?? '';
-  const issue = amount === '' ? '' : transferIssue(ctx, kind, amount);
+  const {restriction, error, disabled} = transferStatus(state, kind, amount);
   return '<fieldset class="ac-fieldset" aria-label="Payment method"><div class="wallet-options">' +
     channels.map(name => button('ac-channel', name,
       `<img src="assets/payments/${name.toLowerCase().replace(' ', '-')}.png" alt="${name}">`,
       'wallet-channel', `aria-pressed="${name === channel}"`)).join('') +
     '</div></fieldset><fieldset class="ac-fieldset" aria-label="Amount in PHP"><div class="wallet-options">' +
-    cashSteps.map(v => button('ac-amount', v, v.toLocaleString('en-PH'), 'ac-choice', `aria-pressed="${Number(amount) === v}"`)).join('') +
+    cashSteps.map(v => button('ac-amount', v, peso(v), 'ac-choice', `aria-pressed="${Number(amount) === v}"`)).join('') +
     '</div><input id="wallet-amount" name="amount" aria-label="Custom amount in PHP" placeholder="Custom amount" inputmode="decimal" value="' + esc(amount) + '"></fieldset>' +
-    '<p class="ac-validation" role="status"' + (issue ? '' : ' hidden') + '>' + esc(issue) + '</p>' +
-    button('ac-submit', kind, 'Submit', 'ac-primary', issue || !amount ? 'disabled' : '');
+    '<p class="ac-validation" role="status"' + (error ? '' : ' hidden') + '>' + esc(error) + '</p>' +
+    withdrawalNotice(ctx, restriction) +
+    button('ac-submit', kind, 'Submit', 'ac-primary', disabled ? 'disabled' : '');
 }
 
 function records(ctx) {
@@ -173,7 +158,7 @@ function recordDetail(ctx, params) {
   if (!record) return notice(ctx, 'receipt', 'Record unavailable', 'This record belongs to another preview profile.');
   const processing = record.status === 'Processing';
   return '<div class="ac-balance ac-amount-summary"><span>' + ctx.icon(record.kind === 'Deposit' ? 'arrow-down-left' : 'arrow-up-right', 19) + esc(record.kind) +
-    '</span><strong><small>PHP</small> ' + moneyFormat.format(record.amount) + '</strong></div><dl class="ac-details">' +
+    '</span><strong>' + peso(record.amount) + '</strong></div><dl class="ac-details">' +
     pair('Status', record.status) + (record.channel ? pair('Payment method', record.channel) : '') + pair('Reference', record.id) + pair('Created', record.stamp) + '</dl>' +
     (processing ? notice(ctx, 'clock', 'Under review', 'This sample order is waiting for review.', 'ac-pending') : '') +
     '<div class="ac-rows">' + row(ctx, 'headphones', 'Help with this transaction', record.id, 'ac-record-help', record.id) + '</div>';
@@ -188,7 +173,7 @@ function verification(ctx) {
   if (!ctx.state.loggedIn) return locked(ctx);
   const [status, tone] = statusOf(ctx.state);
   const text = ctx.state.restricted ? 'A protection restriction is active on this profile.' : ctx.state.pendingVerification ?
-    'Your identity check is awaiting review. Wallet transfers resume after verification.' :
+    'Your KYC is under review. You can still make deposits.' :
     ctx.state.verificationStatus === 'unverified' ? 'Submit your profile for identity verification.' :
     'The fictional player profile has completed the sample identity check.';
   return notice(ctx, ctx.state.pendingVerification ? 'clock' : 'shield', status, text, 'ac-' + tone) +
@@ -268,15 +253,20 @@ function rewards(ctx) {
 
 function preview(ctx) {
   const s = ctx.state;
-  const choices = scenarioOptions.map(({id, title, detail}) => button('ac-scenario', id,
+  const selected = s.demoProfile ? 'custom' : s.scenario;
+  const choices = options => options.map(({id, title, detail}) => button(options === inviteScenarios ? 'invite-scenario' : 'ac-scenario', id,
     '<span class="ac-row-main"><strong>' + esc(title) + '</strong><small>' + esc(detail) + '</small></span>' +
-    '<span class="ac-radio">' + (s.scenario === id ? ctx.icon('check', 14) : '') + '</span>', 'ac-row ac-option',
-    'aria-pressed="' + (s.scenario === id) + '"')).join('');
+    '<span class="ac-radio">' + (selected === id ? ctx.icon('check', 14) : '') + '</span>', 'ac-row ac-option',
+    'aria-pressed="' + (selected === id) + '"')).join('');
   return '<p class="ac-caption">Switch fictional profiles or change the available sections on this device.</p>' +
+    '<button class="ac-secondary" data-action="open" data-value="af-demo">Affiliate samples</button>' +
     '<button class="ac-secondary" data-action="open" data-value="vip-samples">VIP Club samples</button>' +
     '<button class="ac-secondary" data-action="sample-picker">Casino win samples</button>' +
     previewEvents(ctx) +
-    '<fieldset class="ac-fieldset"><legend>Player profile</legend><div class="ac-rows">' + choices + '</div></fieldset>' +
+    '<fieldset class="ac-fieldset"><legend>Invite Friends</legend><div class="ac-rows">' + choices(inviteScenarios) + '</div></fieldset>' +
+    (s.inviteView?.canUpgrade ? button('invite-upgrade', '', 'Approve affiliate application', 'ac-secondary') : '') +
+    (s.inviteView?.canRestore ? button('invite-restore', '', 'Undo sample approval', 'ac-secondary') : '') +
+    '<fieldset class="ac-fieldset"><legend>Player profile</legend><div class="ac-rows">' + choices(scenarioOptions) + '</div></fieldset>' +
     '<fieldset class="ac-fieldset"><legend>Sections</legend><div class="ac-rows">' +
     button('ac-sports-toggle', '', '<strong>Sports</strong><span class="ac-switch" aria-hidden="true"></span>', 'ac-row ac-toggle',
       'role="switch" aria-checked="' + Boolean(s.sportsEnabled) + '"') +
@@ -308,6 +298,7 @@ function previewEvents(ctx) {
 export function renderAccount(type, params = {}, ctx) {
   const render = {
     wallet, records, record: recordDetail, account, verification, limits, rewards, preview,
+    wagering: c => c.state.loggedIn ? '<div class="wagering"></div>' : locked(c),
     'my-bets': (c, p) => c.state.loggedIn ? renderMyBets(c, p) : locked(c),
     'my-bet-details': (c, p) => renderBetDetails(c, p.id), 'bet-slip': betSlip,
     deposit: (c, p) => wallet(c, {...p, kind:p.kind || 'Deposit'}), withdraw: (c, p) => wallet(c, {...p, kind:p.kind || 'Withdrawal'}),
@@ -328,11 +319,12 @@ function submitTransfer(ctx, kind) {
   if (!/^SB-[0-9A-F]{8}$/.test(ref) || !['Deposit', 'Withdrawal'].includes(kind) || !ctx.state.loggedIn) return;
   const existing = ctx.state.records.find(record => record.id === ref);
   if (existing) { ctx.open('record', {id: existing.id}); return; }
-  if (transferIssue(ctx, kind, amount)) { ctx.refresh(); return; }
+  if (transferStatus(ctx.state, kind, amount).disabled) { ctx.refresh(); return; }
   const stamp = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Manila',
   }).format(rewardNow());
-  const record = {id: ref, kind, channel, amount: Number(amount), status: kind === 'Deposit' ? 'Completed' : 'Processing', stamp};
+  const record = {id: ref, kind, channel, amount: Number(amount), stamp,
+    ...(kind === 'Deposit' ? {status:'Completed', multiplier:1} : {status:'Processing'})};
   if (!recordTransfer(ctx.state, record)) { ctx.refresh(); return; }
   ctx.updateOverlay({ref}, {render:false});
   ctx.refresh();
@@ -341,22 +333,7 @@ function submitTransfer(ctx, kind) {
 
 function switchWalletMode(control, kind, ctx) {
   if (!['Deposit', 'Withdrawal'].includes(kind) || control.getAttribute('aria-pressed') === 'true') return;
-  const draft = {kind, amount:'', ref:undefined};
-  if (ctx.params.ref) {
-    ctx.updateOverlay(draft);
-    return;
-  }
-  const pane = control.closest('.ac-pane');
-  ctx.updateOverlay(draft, {render:false});
-  for (const mode of pane.querySelectorAll('[data-action="ac-mode"]')) {
-    mode.setAttribute('aria-pressed', String(mode === control));
-  }
-  const input = pane.querySelector('#wallet-amount');
-  if (input) {
-    pane.querySelector('[data-action="ac-submit"]').dataset.value = kind;
-    input.value = '';
-    accountInput(input, ctx);
-  }
+  ctx.updateOverlay({kind, amount:'', ref:undefined});
 }
 
 export function accountAction(action, value, ctx, control) {
@@ -368,7 +345,10 @@ export function accountAction(action, value, ctx, control) {
       if (['Deposit', 'Withdrawal'].includes(value)) ctx.open('wallet', {kind: value});
       break;
     case 'ac-mode': switchWalletMode(control, value, ctx); break;
-    case 'ac-withdraw-help': break; // Reserved for withdrawal balance details.
+    case 'ac-withdraw-kyc':
+      ctx.open('account', {accountTab:'Security'});
+      if (['basic', 'rejected'].includes(ctx.state.kyc.review)) ctx.openPersonalStep('kyc-documents');
+      break;
     case 'ac-channel':
       if (!channels.includes(value) || control.getAttribute('aria-pressed') === 'true') break;
       ctx.updateOverlay({channel:value}, {render:false});
@@ -450,14 +430,14 @@ export function accountInput(input, ctx) {
   const pane = input.closest('.ac-pane');
   const submit = pane.querySelector('[data-action="ac-submit"]');
   const amount = input.value.trim();
-  const issue = amount ? transferIssue(ctx, submit.dataset.value, amount) : '';
+  const {error, disabled} = transferStatus(ctx.state, submit.dataset.value, amount);
   ctx.updateOverlay({amount}, {render:false});
   const message = pane.querySelector('.ac-validation');
-  message.textContent = issue;
-  message.hidden = !issue;
-  submit.disabled = !amount || !!issue;
+  message.textContent = error;
+  message.hidden = !error;
+  submit.disabled = disabled;
   for (const preset of pane.querySelectorAll('[data-action="ac-amount"]')) {
-    preset.setAttribute('aria-pressed', String(!issue && Number(preset.dataset.value) === Number(amount)));
+    preset.setAttribute('aria-pressed', String(!error && Number(preset.dataset.value) === Number(amount)));
   }
   return true;
 }

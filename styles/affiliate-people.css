@@ -1,0 +1,130 @@
+/* The introduction uses the full-width campaign crop and account controls. */
+.afp-banner {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius);
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  min-height: 40cqw; padding: 4.5cqw; background: #023432;
+  animation: first-entry var(--motion) var(--ease);
+}
+.afp-banner img {
+  position: absolute; z-index: -1; width: 85%; height: 100%; object-fit: cover;
+  right: -9%; object-position: 55% center; top: 0;
+  mask-image: linear-gradient(to right, transparent 0, black 35%);
+}
+.afp-banner strong {
+  font: 850 clamp(23px,7.6cqw,34px)/1.06 var(--display);
+  letter-spacing: -.045em; color: #ffdc93;
+}
+.afp-banner p { margin-top: 8px; max-width: 44%; line-height: 1.32; font-size: clamp(12px,3.85cqw,16px); font-weight: 550; }
+.afp-benefits, .afp-section { margin-top: 20px; }
+.afp-benefits section { display: flex; gap: 12px; align-items: flex-start; }
+.afp-benefits section + section { margin-top: 16px; }
+.afp-benefits h2 { font-size: 16px; }
+.afp-benefits p, .afp-faq p { margin-top: 4px; color: var(--muted); }
+.afp-section h2 { margin-bottom: 12px; }
+.afp-steps, .afp-progress { list-style: none; margin: 0; padding: 0; }
+.afp-steps li, .afp-progress li { position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding-bottom: 12px; }
+.afp-steps li:last-child, .afp-progress li:last-child { min-height: 0; padding-bottom: 0; }
+.afp-steps li { counter-increment: afp-step; }
+.afp-steps li::before { content: counter(afp-step); color: var(--accent); }
+.afp-steps li::before, .afp-progress li > span {
+  display: grid; place-items: center; flex: 0 0 24px; height: 24px;
+  border-radius: 50%; background: var(--panel); font-size: 13px; font-weight: 700;
+}
+.afp-steps li:not(:last-child)::after, .afp-progress li:not(:last-child)::after {
+  content: ''; position: absolute; top: 24px; bottom: 0; left: 11px; width: 2px; background: var(--line);
+}
+.afp-faq + .afp-faq { border-top: 1px solid var(--line); }
+.afp-faq summary {
+  list-style: none; min-height: 52px; display: flex; align-items: center;
+  justify-content: space-between; gap: 8px; padding-block: 8px; cursor: pointer; font-weight: 630;
+}
+.afp-faq summary::-webkit-details-marker { display: none; }
+.afp-faq .ui-icon { color: var(--muted); transition: transform var(--motion); }
+.afp-faq[open] .ui-icon { transform: rotate(180deg); }
+.afp-faq p { margin: 0 0 16px; }
+.afp-progress li { color: var(--muted); font-weight: 650; padding-block-end: 18px; }
+.afp-progress .done { color: var(--success); }
+.afp-progress .current, .afp-pending { color: var(--pending); }
+.afp-progress .rejected, .afp-reason strong { color: var(--danger); }
+.afp-progress small { display: block; font-size: 13px; margin-top: 4px; font-weight: 400; color: var(--muted); }
+.afp-reason { border-top: 1px solid var(--line); padding-block: 12px 4px; }
+.afp-reason p { margin-top: 4px; }
+.afp-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.afp-form .ac-fieldset { margin: 0; }
+.afp-field { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; font-weight: 640; min-width: 0; }
+.afp-field small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.afp-field .af-input { font-weight: 440; }
+.afp-field .af-input[readonly] { color: var(--muted); border-color: var(--line); }
+.afp-field .af-input::placeholder { color: var(--quiet); }
+.afp-field textarea { display: block; resize: vertical; }
+.afp-channel {
+  display: flex; align-items: center; min-height: 46px; gap: 8px; padding: 8px 10px; cursor: pointer;
+  border-radius: 9px; background: var(--input); border: 1px solid var(--border-strong); font-weight: 540;
+}
+.afp-channel input { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--accent); }
+.afp-channel:has([aria-invalid=true]) { border-color: var(--danger); }
+.afp-channel:has(:checked), .afp-filters .filter-option:has(:checked) { border-color: var(--accent); color: var(--accent); background: #243b40; }
+.afp-error { display: block; font-weight: 500; font-size: 13px; }
+fieldset .afp-error { margin-top: 4px; }
+.afp-error:empty { display: none; }
+.afp-form[aria-busy=true] > button { background: var(--surface); padding: 0; height: 46px; opacity: 1; }
+.afp-form .loading-mark { width: 46px; }
+.afp-percent { display: flex; align-items: center; position: relative; }
+.afp-percent input { padding-right: 34px; }
+.afp-percent span { position: absolute; right: 12px; color: var(--muted); }
+.afp-list-title { margin-top: 6px; }
+.afp-list-title .af-muted { font-size: 13px; }
+.afp-toolbar { display: flex; gap: 8px; }
+.afp-toolbar > label {
+  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; color: var(--muted);
+  border-radius: 10px; background: var(--input); padding-inline: 10px; border: 1px solid var(--border-strong);
+}
+.afp-toolbar > label:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.afp-toolbar input { outline: none; border: 0; margin: 0; padding: 0; min-width: 0; background: transparent; width: 100%; color: var(--text); font-size: 16px; }
+.afp-toolbar input::placeholder { font-size: 14px; color: var(--muted); }
+.afp-filters .filter-options { display: grid; grid-template-columns: 1fr 1fr 1.2fr; }
+.afp-filters .filter-option {
+  display: grid; place-items: center; text-align: center; cursor: pointer; position: relative; padding-inline: 4px;
+}
+.afp-filters .filter-option input { position: absolute; appearance: none; margin: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.afp-filters input[type=date] { padding-inline: 8px; font-size: 14px; }
+.afp-date { position: relative; }
+.afp-date input:not(:focus) { color: transparent; }
+.afp-date input:focus + span { display: none; }
+.afp-date > span { position: absolute; pointer-events: none; left: 8px; top: 50%; transform: translateY(-50%); color: var(--text); font-size: 13px; }
+.afp-filters .ac-two { gap: 8px; }
+.afp-filters .ac-two .afp-field { color: var(--muted); font-weight: 400; font-size: 13px; }
+.sheet-body:has(.afp-filters) { padding-bottom: 0; scroll-padding-bottom: 80px; }
+.afp-filters .filter-actions { padding-bottom: max(16px,var(--safe-bottom)); }
+.afp-person { text-align: start; display: block; width: 100%; }
+.afp-person strong { font-size: 16px; margin-right: auto; min-width: 0; }
+.afp-person .af-badge { flex: none; }
+.afp-person .ui-icon, .afp-statement .ui-icon { color: var(--quiet); }
+.afp-nick { font-size: 13px; text-align: end; color: var(--muted); }
+.afp-sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.afp-sub:not(.af-line) { display: block; }
+.afp-sub b { color: var(--accent); font-size: 14px; }
+.afp-pending { margin-top: 8px; font-weight: 600; font-size: 13px; }
+.afp-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.afp-foot, .afp-summary { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.afp-foot { color: var(--muted); font-size: 13px; }
+.afp-foot b { font-size: 15px; }
+.afp-profit { font-weight: 680; color: var(--text); }
+.afp-profit[data-sign="1"] { color: var(--success); }
+.afp-profit[data-sign="-1"] { color: var(--danger); }
+.afp-sent { color: var(--success); font-weight: 620; text-align: center; padding-block: 8px; }
+.afp-statement { width: 100%; min-height: 58px; text-align: start; padding-block: 10px; }
+.afp-statement + .afp-statement { border-top: 1px solid var(--line); }
+.afp-statement:last-child { padding-bottom: 0; }
+.afp-statement small { display: block; color: var(--muted); font-size: 12px; }
+.afp-statement strong { text-align: end; margin-left: auto; font-size: 15px; }
+@media (max-width: 365px) {
+  .afp-channel { font-size: 13px; gap: 6px; padding-inline: 8px; }
+  .afp-toolbar .ac-secondary { padding-inline: 8px; font-size: 13px; gap: 4px; }
+  .afp-toolbar input::placeholder { font-size: 13px; }
+  .afp-filters input[type=date] { padding-inline: 4px; font-size: 13px; }
+  .afp-list-title h2 { font-size: 16px; }
+}
+@media (hover:hover) {
+  .afp-faq summary:hover, .afp-statement:hover, .afp-person:hover strong { color: var(--accent); }
+}

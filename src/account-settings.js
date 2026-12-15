@@ -3,7 +3,7 @@ import {mountApprovedKyc, mountKyc, securityKycRow} from './kyc.js';
 import {discardDraft, startDraft, photosReady} from './kyc-model.js';
 import {showToast} from './toast.js';
 import {escapeText as esc} from './html.js';
-import {demoCode, passwordError, passwordHint, setAccountNickname, setAccountPassword} from './auth-model.js';
+import {demoCode, hasWalletPassword, passwordError, passwordHint, setAccountNickname, setAccountPassword, setWalletPassword} from './auth-model.js';
 
 const passwordNames = {login:'Login Password', wallet:'Wallet Password'};
 const securityCodes = {login:demoCode, wallet:'123456'};
@@ -15,6 +15,14 @@ function action(name, label, attrs = '') {
 function field(name, label, attributes) {
   return `<label class="settings-field">${label}<input name="${name}" ${attributes} aria-describedby="${name}-error"></label>
     <small class="ac-validation" id="${name}-error" role="alert" hidden></small>`;
+}
+
+export function initWalletPassword(state) {
+  state.passwordsSet.wallet = hasWalletPassword(state);
+}
+
+export function walletPasswordField() {
+  return field('walletPin', passwordNames.wallet, 'type="password" inputmode="numeric" autocomplete="current-password" maxlength="6"');
 }
 
 export function mountAccountSettings(root, ctx) {
@@ -61,7 +69,7 @@ export function mountAccountSettings(root, ctx) {
     feedback('');
     bar.hidden = true;
     const title = (state.passwordsSet[kind] ? 'Change ' : 'Set Up ') + passwordNames[kind];
-    setStepTitle(heading, ctx.icon, title, 'Back to Security');
+    setStepTitle(heading, ctx.icon, title, ctx.pageParams.fromAffiliate ? 'Back to Affiliate' : 'Back to Security');
     if (stage === 'otp') {
       content.innerHTML = row('Phone Number', state.maskedPhone) + (deadline ?
         `<form>${field('code','Verification code','inputmode="numeric" autocomplete="one-time-code" maxlength="6"')}
@@ -97,7 +105,7 @@ export function mountAccountSettings(root, ctx) {
     if (verifying || viewing) {
       if (verifying && !kyc.draft) startDraft(kyc);
       if (information && (!photosReady(kyc.draft) || kyc.review === 'rejected')) { ctx.back(); return; }
-      const backLabel = information ? 'Back to Identity Documents' : ctx.pageParams.fromInbox ? 'Back to Inbox' : 'Back to Security';
+      const backLabel = information ? 'Back to Identity Documents' : ctx.pageParams.fromInbox ? 'Back to Inbox' : ctx.pageParams.fromAffiliate ? 'Back to Affiliate' : 'Back to Security';
       const back = setStepTitle(heading, ctx.icon, 'Identity Verification', backLabel);
       unmountKyc = viewing ? mountApprovedKyc(root.parentElement, ctx) : mountKyc(root.parentElement, ctx, information);
       back.focus({preventScroll:true});
@@ -168,11 +176,14 @@ export function mountAccountSettings(root, ctx) {
       if (kind === 'wallet' && !/^\d{6}$/.test(value)) return error('password','Enter exactly 6 digits.');
       if (kind === 'login' && passwordError(value)) return error('password',passwordError(value));
       if (form.elements.confirm.value !== value) return error('confirm','Passwords don’t match.');
-      if (kind === 'login' && state.accountPhone) {
+      if (kind === 'wallet' || (kind === 'login' && state.accountPhone)) {
         const save = form.querySelector('.ac-primary');
         if (save.disabled) return;
         save.disabled = true;
-        try { await setAccountPassword(state.accountPhone, value); }
+        try {
+          if (kind === 'wallet') await setWalletPassword(state, value);
+          else await setAccountPassword(state.accountPhone, value);
+        }
         catch (failure) {
           if (form.isConnected) { save.disabled = false; error('password', failure.message); }
           return;
@@ -182,6 +193,7 @@ export function mountAccountSettings(root, ctx) {
       if (state.passwordsSet[kind]) ctx.onPasswordChange(kind);
       state.passwordsSet[kind] = true;
       passwordSaved = true;
+      if (ctx.pageParams.fromAffiliate) showToast('Wallet password saved.');
       ctx.back();
     }
   });

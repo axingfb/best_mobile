@@ -1,6 +1,7 @@
 import {escapeText as esc} from './html.js';
 import {showBrandLoading} from './loading.js';
 import {showToast} from './toast.js';
+import {setVerification} from './reward-ledger.js';
 import {documents, hasVerificationChanges, photosReady, releasePhotos, validateDetails} from './kyc-model.js';
 
 const statuses = {
@@ -11,7 +12,7 @@ const statuses = {
 export function securityKycRow({state, icon}) {
   const {review} = state.kyc;
   const [label, symbol] = statuses[review];
-  const clickable = review !== 'review';
+  const clickable = review !== 'review' && (review !== 'approved' || !!state.kyc.submission);
   const tag = clickable ? 'button' : 'div';
   return `<${tag} class="settings-row kyc-row" data-review="${review}" ${clickable ? 'type="button" data-setting="kyc"' : ''}>
     <span>KYC<small>${review === 'approved' ? 'Fully Verified' : 'Basic'}</small></span>
@@ -260,6 +261,7 @@ export function mountKyc(container, ctx, information) {
     kyc.submission = data;
     kyc.draft = null;
     kyc.review = 'review';
+    setVerification(ctx.state, 'review');
     ctx.back(information ? 2 : 1);
     showToast(retry ? 'Verification resubmitted successfully.' : 'Verification submitted successfully.');
   });

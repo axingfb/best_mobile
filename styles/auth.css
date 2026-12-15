@@ -183,6 +183,19 @@
 
 .auth-note { color: var(--muted); font-size: 14px; line-height: 20px; }
 .auth-field:has(#auth-code) .auth-feedback { min-height: 38px; }
+.auth-fields:has(#auth-invitation:not([hidden])) #auth-code-feedback { min-height: 21px; }
+.auth-linked-code,
+.auth-linked-code strong { display: flex; align-items: center; gap: 8px; }
+.auth-linked-code {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  padding-bottom: 4px;
+}
+.auth-linked-code strong { color: var(--accent); }
+#auth-referral { text-transform: uppercase; }
 
 @media (max-width:359px) {
   .auth-mobile:has(.auth-send) { padding-left: 9px; }

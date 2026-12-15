@@ -21,9 +21,9 @@ export const faqGuides = [
         ],
       },
       {
-        heading: 'If transfers are paused',
+        heading: 'If deposits are paused',
         paragraphs: [
-          'The wallet shows a notice when verification is under review or an account restriction is active. Use the button beneath the notice to view your verification status or contact support.',
+          'Deposits do not require KYC approval. If the wallet shows an account restriction, tap Open Help & Support.',
         ],
       },
     ],

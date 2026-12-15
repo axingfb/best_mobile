@@ -1,12 +1,19 @@
+import {affiliateProfile, syncAffiliate} from './affiliate-model.js';
+import {affiliateKey} from './affiliate-store.js';
+import {afPages, affiliateAction, affiliateOverlay, mountAffiliate, renderAffiliate} from './affiliate.js';
 import {copyBetId, renderBetType} from './my-bets.js';
 import {backButton} from './back-button.js';
 import {mountTransactions} from './transactions.js';
+import {wageringBalances} from './wagering-model.js';
+import {mountWagering} from './wagering.js';
 import {inboxKey, passwordChanged, syncInbox} from './inbox-model.js';
 import {inboxCategory, mountInbox, renderInbox} from './inbox.js';
 import {showToast} from './toast.js';
-import {newVerification, kycPreviewStatus, discardDraft, releasePhotos} from './kyc-model.js';
+import {playerConfig} from './player-config.js';
+import {configuredPlayer, createScenario, profileVersion} from './player-profile.js';
+import {newVerification, discardDraft, releasePhotos} from './kyc-model.js';
 import {mountKycPicker} from './kyc-picker.js';
-import {mountAccountSettings} from './account-settings.js';
+import {mountAccountSettings, initWalletPassword} from './account-settings.js';
 import {getAccount, maskPhone, returningPhone} from './auth-model.js';
 import {mountAuth} from './auth-ui.js';
 import {duelProviders} from './duel-providers.js';
@@ -24,13 +31,17 @@ import {mountLatestWins, startCasinoFeed, subscribeCasinoWins, setCasinoFeedAuto
 import {observeCardLabels, showCardWin} from './card-wins.js';
 import {mountCasinoActivity, activityAction, activityOverlay} from './casino-activity.js';
 import {renderGameDetail, renderGameSession, mountGameSession, gameDetailAction} from './game-detail.js';
-import {createScenario, accountTitle, renderAccount, accountAction, accountInput} from './account.js';
+import {accountTitle, renderAccount, accountAction, accountInput} from './account.js';
 import {renderSupport, supportAction, supportInput, sendSupportMessage} from './support.js';
 import {pageNames, icon, header, dock, drawer, profile, sheet} from './frame.js';
 import {floatingNav} from './navigation.js';
 import {startupWait, showBrandLoading} from './loading.js';
 import {mountBannerCarousel} from './banner-carousel.js';
-import {checkIn, claimReward, rewardNow, rewardAccountPrefix, syncRewards} from './reward-ledger.js';
+import {checkIn, claimReward, rewardNow, rewardAccountPrefix, syncRewards, approveInviteAffiliate, restoreInviteMember} from './reward-ledger.js';
+import {inviteScenarios} from './invite-config.js';
+import {inviteCode, inviteMembers} from './invite-identity.js';
+import {mountInviteQr} from './invite-share.js';
+import {invitePages, renderInvite, inviteOverlay, inviteAction, mountInviteCalendar} from './invite.js';
 import {renderRewardClaim, renderRewards, renderTasks, taskControl} from './task-reward-pages.js';
 import {mountVip, renderVip} from './vip-page.js';
 import {activateVipClock, vipClockPrefix, vipPreviewNow} from './vip-clock.js';
@@ -45,8 +56,10 @@ const overlay = document.querySelector('#overlay');
 const base = document.querySelector('#app-base');
 const headerEl = document.querySelector('#header');
 const previewParams = new URLSearchParams(location.search);
+const reviewing = previewParams.get('readmode') === '2';
+const appEvents = reviewing ? document.getElementById('app') : document;
 const authHash = /^#\/?(?:register|login)$/i;
-const loginRequested = ['login','register'].includes(previewParams.get('auth'))
+const loginRequested = previewParams.has('ref') || ['login','register'].includes(previewParams.get('auth'))
   || previewParams.has('register') || authHash.test(location.hash);
 const jackpots = jackpotBanner(document.querySelector('#jackpot-region'), icon);
 const sampleLaunch = document.querySelector('.casino-sample-launch');
@@ -54,24 +67,38 @@ let samplesEnabled = previewParams.has('samples');
 if (samplesEnabled) setCasinoFeedAuto(false);
 let unmountLatest;
 const scenarioKey = 'sbet:preview:account';
-function savedScenario() {
-  try { return sessionStorage.getItem(scenarioKey); } catch { return null; }
-}
+const version = profileVersion();
+let savedIdentity, profileChanged = false;
+try {
+  const previous = sessionStorage.getItem(scenarioKey + ':version');
+  profileChanged = previous != null && previous !== version;
+  if (previous === version) savedIdentity = sessionStorage.getItem(scenarioKey);
+} catch { /* Start from the file. */ }
 function rememberScenario(id) {
-  try { sessionStorage.setItem(scenarioKey, id); } catch { /* The profile remains active in this tab. */ }
+  try {
+    sessionStorage.setItem(scenarioKey + ':version', version);
+    sessionStorage.setItem(scenarioKey, id);
+  } catch { /* The profile remains active in this tab. */ }
 }
 function gameLibraryKey(player) {
   return 'sbet:game-library:' + (player.ledgerAccount || player.scenario);
 }
-function playerState(id, account = null) {
+function samplePlayer(id, account, wageringDemo) {
   const fixture = createScenario(account?.scenario || id, account?.scenario === 'new-player' ? [] : undefined);
+  const afProfile = !account && affiliateProfile(id);
+  if (afProfile) Object.assign(fixture,afProfile);
   const profile = account || (fixture.scenario === 'recent' ? getAccount(returningPhone) : null);
-  const player = {
-    ...fixture, kyc:newVerification(fixture.scenario, previewParams.get('kyc')), identity:account?.phone || fixture.scenario, accountPhone:profile?.phone || '',
-    ledgerAccount:account?.scenario === 'new-player' ? account.memberId : null,
+  return {
+    ...fixture, demoProfile:null, kyc:newVerification(fixture.scenario, fixture.verificationStatus),
+    identity:account?.phone || fixture.scenario, accountPhone:profile?.phone || '',
+    wageringDemo, ledgerAccount:account?.scenario === 'new-player' ? account.memberId : afProfile?.ledgerAccount || null,
+    ...(wageringDemo && {balance:wageringBalances[wageringDemo], ledgerAccount:'wagering-demo-' + wageringDemo}),
     ...(profile && {memberId:profile.memberId, displayName:profile.displayName, maskedPhone:maskPhone(profile.phone),
       passwordsSet:{...fixture.passwordsSet, login:profile.hasPassword}}),
   };
+}
+function playerState(id, account = null, wageringDemo = null) {
+  const player = id === 'custom' && !account ? configuredPlayer(version) : samplePlayer(id, account, wageringDemo);
   if (player.loggedIn) {
     try {
       const saved = JSON.parse(sessionStorage.getItem(gameLibraryKey(player)));
@@ -80,17 +107,19 @@ function playerState(id, account = null) {
       }
     } catch { /* Use the preview profile when storage is unavailable. */ }
   }
+  initWalletPassword(player);
   return player;
 }
-const savedIdentity = savedScenario();
-const previewScenario = previewParams.get('scenario');
-const restoredAccount = !previewScenario && savedIdentity?.startsWith('+') ? getAccount(savedIdentity) : null;
-const initialScenario = loginRequested || savedIdentity?.startsWith('+') ? 'guest' : (savedIdentity || 'recent');
-// A direct KYC preview can use a demo profile without overwriting a signed-out session.
-const guestKycPreview = !previewScenario && !restoredAccount && !loginRequested && initialScenario === 'guest'
-  && previewParams.get('personal') === 'account' && !!kycPreviewStatus(previewParams.get('kyc'));
+// Page links still work. Old KYC query strings cannot change the player or select a tab.
+const requestedSample = previewParams.get('scenario');
+const previewScenario = profileChanged || ['unverified','kyc-rejected'].includes(requestedSample) ? null : requestedSample;
+const wageringPreview = !profileChanged && !loginRequested && Object.hasOwn(wageringBalances, previewParams.get('wagering'))
+  ? previewParams.get('wagering') : null;
+const restoredAccount = !loginRequested && !previewScenario && savedIdentity?.startsWith('+') ? getAccount(savedIdentity) : null;
+const initialScenario = loginRequested || savedIdentity?.startsWith('+') ? 'guest' : (savedIdentity || playerConfig.preset);
 const state = {
-  ...playerState(guestKycPreview ? 'recent' : previewScenario || initialScenario, restoredAccount),
+  ...(wageringPreview ? playerState('recent', null, wageringPreview)
+    : playerState(previewScenario || initialScenario, restoredAccount)),
   page: 'home', accountRevision: 0,
   categories: [...categoryNames], sportsEnabled: true, casino: initialCasino(),
 };
@@ -105,10 +134,17 @@ const isRewardPage = page => Object.hasOwn(rewardTabs, page);
 const isPolicyPage = page => Object.hasOwn(policySlugs, page);
 const personalPages = {
   account:'account', records:'transactions', 'my-bets':'my-bets',
-  verification:'verification', limits:'betting-limits',
+  verification:'verification', limits:'betting-limits', wagering:'wagering',
 };
 const isPersonalPage = page => Object.hasOwn(personalPages, page);
-const isAccountPage = page => isPersonalPage(page) || isRewardPage(page) || page === 'vip' || page === 'inbox';
+const isInvitePage = page => Object.hasOwn(invitePages, page);
+const isAffiliatePage = page => Object.hasOwn(afPages,page);
+const isAccountPage = page => isAffiliatePage(page) || isPersonalPage(page) || isRewardPage(page) || isInvitePage(page) || page === 'vip' || page === 'inbox';
+function inviteLanding() { return state.inviteView?.agentAt ? 'affiliate' : 'invite'; }
+function inviteDestination(page) {
+  if (page === 'invite-history' || page === 'invite-calendar') return page;
+  return page === 'invite-friends' && !state.inviteView?.agentAt ? page : inviteLanding();
+}
 function rewardTab(page, name) {
   return rewardTabs[page].includes(name) ? name : rewardTabs[page][0];
 }
@@ -122,7 +158,15 @@ const homeCollections = ['Trending Games', 'Recommended for You', 'Popular Sport
 const otherCollections = ['Providers', 'S Bet Picks', 'Featured Slots', ...personalCollections, ...homeCollections];
 const titles = {...pageNames, 'sports-collection':'Popular Sports Events', 'casino-directory':'Game directory', game: 'Game details', 'game-session': 'Game'};
 const ctx = {
-  state, icon, navigate, open, back, close, refresh, browseSlots, selectScenario, updateLocal,
+  state, icon, navigate, open, back, close, refresh, browseSlots, selectScenario, updateLocal, configuredAccount:version,
+  afGo, afSecurity, afFilter:patch => afterOverlayClose(() => updatePageParams(patch)),
+  afSwitch(id) {
+    afterOverlayClose(() => {
+      selectScenario(id);
+      if (route.page === 'affiliate') { updatePageParams({}); main.scrollTop = 0; }
+      else afGo('affiliate');
+    });
+  },
   updateSettings, updateCasino, updateOverlay, toggleFavorite, openCategory, openCollection, openProvider,
   openGame, startGame, updatePageParams, openPersonalStep, getSearch, applyCasinoFilters,
   onPasswordChange(kind) {
@@ -148,7 +192,10 @@ function focusSelector(pane) {
   const el = pane.contains(activeControl) ? activeControl : document.activeElement;
   return pane.contains(el) ? identify(el) : null;
 }
-function setFocus(el) { el?.focus({preventScroll:true}); }
+function setFocus(el) {
+  if (reviewing && document.activeElement?.matches('#reader, #review-switch button')) return;
+  el?.focus({preventScroll:true});
+}
 function getSearch() {
   return {query: main.querySelector('#game-query')?.value || '', scope: searchScope};
 }
@@ -174,7 +221,7 @@ function save() {
   views.set(route.stepKey ?? route.baseKey, view);
   if (route.page === route.tab || route.page === 'home') pagePositions.set(route.page, view);
   // Keep the reading or list position on its history entry across reloads.
-  if ((['promos', 'faq', 'inbox'].includes(route.page) || isPolicyPage(route.page)) && history.state?.visit === visit && history.state.key === route.key) {
+  if ((['promos', 'faq', 'inbox'].includes(route.page) || isAffiliatePage(route.page) || isInvitePage(route.page) || isPolicyPage(route.page)) && history.state?.visit === visit && history.state.key === route.key) {
     history.replaceState({...route, listView:{top:view.top, focus:view.focus, compact:view.compact, rail:view.rail}}, '');
   }
 }
@@ -215,6 +262,7 @@ function renderBase(view, baseChanged) {
   const personalView = main.querySelector('.personal-page');
   if (!baseChanged && ['account','records'].includes(route.page) && personalView?.dataset.revision === String(state.accountRevision)) {
     headerEl.innerHTML = header(state);
+    if (route.page === 'records') personalView.dispatchEvent(new Event('personalrefresh'));
     return;
   }
   clearTimeout(searchTimer);
@@ -229,7 +277,7 @@ function renderBase(view, baseChanged) {
     const title = accountTitle(route.page);
     const betType = route.page === 'my-bets' && state.loggedIn ? renderBetType(icon, route.pageParams.betType) : '';
     main.innerHTML = `<article class="wrap personal-page${route.page === 'records' ? ' tx-page' : ''}">
-      <header class="page-heading personal-page-head">${['verification','limits'].includes(route.page) ? backButton(icon) : ''}<h1 id="personal-title">${title}</h1>${betType}</header>
+      <header class="page-heading personal-page-head">${['verification','limits','wagering'].includes(route.page) ? backButton(icon) : ''}<h1 id="personal-title">${title}</h1>${betType}</header>
       ${renderAccount(route.page, route.pageParams, ctx)}
     </article>`;
     main.querySelector('.personal-page').dataset.revision = String(state.accountRevision);
@@ -237,12 +285,34 @@ function renderBase(view, baseChanged) {
     if (settings) mountAccountSettings(settings, ctx);
     const transactions = main.querySelector('.tx-workspace');
     if (transactions) mountTransactions(transactions, ctx);
+    const wagering = main.querySelector('.wagering');
+    if (wagering) mountWagering(wagering, ctx);
   }
   else if (route.page === 'game') main.innerHTML = renderGameDetail(ctx, route.pageParams);
   else if (route.page === 'game-session') main.innerHTML = renderGameSession(ctx, route.pageParams);
   else if (route.page === 'tasks') main.innerHTML = renderTasks(ctx);
   else if (route.page === 'rewards') main.innerHTML = renderRewards(ctx, retainedClaims);
   else if (route.page === 'inbox') main.innerHTML = renderInbox(ctx);
+  else if (isAffiliatePage(route.page)) {
+    main.innerHTML = renderAffiliate(ctx,previewParams.has('preview'));
+    mountAffiliate(main,ctx);
+  }
+  else if (isInvitePage(route.page)) {
+    main.innerHTML = renderInvite(ctx);
+    if (route.page === 'invite-calendar') mountInviteCalendar(main, ctx, range => {
+      const filters = {...route.pageParams, range};
+      if (route.fromApp) {
+        pendingNavigation = () => { if (route.page === 'invite-history') updatePageParams({range}); };
+        back();
+      } else {
+        const parent = pageRoute('invite-history', null, filters);
+        history.replaceState(parent, '', routeURL(parent));
+        display(parent);
+      }
+    });
+    if (previewParams.has('preview') && route.page !== 'invite-calendar') main.firstElementChild.insertAdjacentHTML('beforeend',
+      '<button class="local-preview-link" data-action="page-preview">Local preview</button>');
+  }
   else if (route.page === 'vip') {
     main.innerHTML = renderVip(ctx, retainedClaims);
     if (previewParams.has('preview')) main.querySelector('.vip-page').insertAdjacentHTML('beforeend',
@@ -295,7 +365,18 @@ function renderOverlay() {
   if (type === 'login') {
     authRoot = route.authRoot;
     authController = mountAuth(overlay, {
-      onAuthenticated: signInAccount, onComplete: () => close(),
+      referralCode: previewParams.get('ref'), now: rewardNow,
+      onAuthenticated: signInAccount,
+      onComplete: () => {
+        if (isAffiliatePage(params.destination)) { afterOverlayClose(() => navigate('affiliate')); return; }
+        if (!isInvitePage(params.destination)) { close(); return; }
+        afterOverlayClose(() => {
+          const destination = inviteDestination(params.destination);
+          navigate(inviteLanding());
+          if (destination === 'invite-calendar') navigate('invite-history');
+          if (destination !== inviteLanding()) navigate(destination);
+        });
+      },
       onPasswordReset: account => passwordChanged(playerState(account.scenario, account), 'login'),
       onClose: () => close(route.loginDepth - 1), onStep: authStepChanged,
     });
@@ -329,7 +410,9 @@ function renderOverlay() {
   else {
     let body, title;
     const activity = activityOverlay(type, params, ctx);
-    if (type === 'vip-samples') { title = 'VIP Club samples'; body = renderVipSamples(ctx); }
+    if (/^af[pf]?-/.test(type)) ({title,body} = affiliateOverlay(type,params,ctx));
+    else if (type.startsWith('invite-')) ({title, body} = inviteOverlay(type, params, ctx));
+    else if (type === 'vip-samples') { title = 'VIP Club samples'; body = renderVipSamples(ctx); }
     else if (type === 'reward-confirm') { title = 'Claim reward'; body = renderRewardClaim(ctx, params.id); }
     else if (type === 'win-samples') { title = 'Casino win samples'; body = renderWinSamples(); }
     else if (activity) ({title, body} = activity);
@@ -341,10 +424,32 @@ function renderOverlay() {
     html = sheet(title, body, type, depth);
   }
   overlay.innerHTML = '<div class="backdrop" aria-hidden="true" data-action="close"></div>' + html;
-
+  if (/^af[pf]?-/.test(type)) mountAffiliate(overlay,ctx);
+  if (type === 'invite-qr') mountInviteQr(overlay, ctx);
 }
 function display(next, options = {}) {
   const old = route;
+  if (isAffiliatePage(next.page)) {
+    const member = state.af?.me;
+    const allowed = next.page === 'affiliate' || (next.page === 'af-apply'
+      ? ['None','Rejected'].includes(member?.status) && state.kyc.review === 'approved'
+      : member?.status === 'Approved');
+    if (!member || !allowed || (next.afOwner && next.afOwner !== member.id)) {
+      next = {...next,page:member ? 'affiliate' : 'home',pageParams:{},afOwner:member?.id,
+        type:null,depth:0,params:{},listView:undefined};
+      history.replaceState(next,'',routeURL(next));
+      options = {...options,redraw:true,view:{}};
+    }
+  }
+  if (isInvitePage(next.page)) {
+    const target = state.loggedIn ? inviteDestination(next.page) : 'home';
+    if (target !== next.page) {
+      next = {...next, page:target, pageParams:{}, listView:undefined};
+      if (next.type?.startsWith('invite-')) next = {...next, type:null, depth:0, params:{}};
+      history.replaceState(next, '', routeURL(next));
+      options = {...options, redraw:true, view:{}};
+    }
+  }
   if (next.page === 'inbox' && !state.loggedIn && !next.type) {
     next = pageRoute('home', null);
     history.replaceState(next, '', routeURL(next));
@@ -352,24 +457,30 @@ function display(next, options = {}) {
   if (old?.pageParams.fromInbox && old.page === 'account' && old.baseKey !== next.baseKey) discardDraft(state.kyc);
   const sameAuth = next.type === 'login' && authController && authRoot === next.authRoot;
   const baseChanged = old?.baseKey !== next.baseKey;
-  if (old && baseChanged && next.page === 'inbox') scheduleRewards();
+  if (old && baseChanged && (next.page === 'inbox' || isAffiliatePage(next.page))) scheduleRewards();
   const view = options.view || views.get(next.stepKey ?? next.baseKey) || next.listView || {};
   if (baseChanged) retainedClaims.clear();
   route = next;
   // A sample may have been changed in a sheet above this history entry.
   const url = new URL(location.href);
+  url.searchParams.delete('kyc');
+  if (!state.wageringDemo) url.searchParams.delete('wagering');
   if (url.searchParams.has('scenario')) {
-    if (state.identity === state.accountPhone) url.searchParams.delete('scenario');
+    if (state.identity === state.accountPhone || ['custom','unverified','kyc-rejected'].includes(state.identity) || !previewScenario) url.searchParams.delete('scenario');
     else url.searchParams.set('scenario', state.scenario);
   }
-  if (state.loggedIn) url.searchParams.delete('auth');
+  if (state.loggedIn) {
+    url.searchParams.delete('auth');
+    url.searchParams.delete('ref');
+    previewParams.delete('ref');
+  }
   if (url.href !== location.href) history.replaceState(route, '', url);
   sampleLaunch.hidden = !samplesEnabled || !isCatalog(next.page);
   if (!isCatalog(next.page) || (next.type && next.type !== 'win-samples')) jackpots.clear();
   jackpots.setPaused(next.type === 'win-samples');
   activeControl = null;
   if (baseChanged || options.redraw) {
-    const animateFrom = next.page === 'vip' && !baseChanged && main.dataset.vipAccount === state.scenario
+    const animateFrom = next.page === 'vip' && !baseChanged && main.dataset.vipAccount === (state.ledgerAccount || state.scenario)
       ? main.querySelector('.vip-card')?.dataset : null;
     if (isCatalog(next.page) && baseChanged) {
       state.casino = {...(view.casino || initialCasino(next.pageParams.category, next.pageParams.provider))};
@@ -382,14 +493,28 @@ function display(next, options = {}) {
     if (next.page === 'casino') revealCasinoCategory(main);
     if (next.page === 'faq' && !next.pageParams.guideId) revealFaqTopic(main);
     if (next.page === 'vip') {
-      main.dataset.vipAccount = state.scenario;
+      main.dataset.vipAccount = state.ledgerAccount || state.scenario;
       mountVip(main, {animateFrom, onTierChange:vipTier => {
-        if (route.page === 'vip') updatePageParams({vipTier, vipAccount:state.scenario}, {render:false});
+        if (route.page === 'vip') updatePageParams({vipTier, vipAccount:state.ledgerAccount || state.scenario}, {render:false});
       }});
     }
   }
   dockEl.innerHTML = dock(next.tab, next.type);
   renderOverlay();
+  if (reviewing) {
+    // Only the prototype background is inert. Leave the reader accessible by Tab.
+    overlay.querySelectorAll('[aria-modal]').forEach(dialog => dialog.removeAttribute('aria-modal'));
+  }
+  if (previewParams.has('readmode')) {
+    // Regular taps use routeURL. Preserve the mode on native open-in-new-tab, too.
+    for (const link of document.querySelectorAll('#app a[href^="?"]')) {
+      const target = new URL(link.href);
+      if (!target.searchParams.has('readmode')) {
+        target.searchParams.set('readmode', previewParams.get('readmode'));
+        link.setAttribute('href', target.search + target.hash);
+      }
+    }
+  }
   nav.reset(baseChanged || options.redraw ? !!view.compact : nav.compact);
   if (sameAuth) {
     if (options.restoreAuthStep) authController.restoreStep(next.authStep || 'password-login');
@@ -413,7 +538,7 @@ function display(next, options = {}) {
 }
 function pageRoute(page, tab, pageParams = {}) {
   const key = ++serial;
-  return {visit, key, baseKey: key, page, tab, pageParams, type: null, depth: 0, params: {}};
+  return {visit, key, ...(isAffiliatePage(page) && {afOwner:state.af?.me.id}), baseKey: key, page, tab, pageParams, type: null, depth: 0, params: {}};
 }
 function slug(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -433,15 +558,18 @@ function routeURL(next) {
     url.searchParams.delete('view');
     url.searchParams.delete('game');
   }
-  for (const key of ['casino', 'category', 'provider', 'sports', 'promos', 'tasks', 'rewards', 'inbox', 'vip', 'faq', 'faqPage', 'policy', 'personal']) url.searchParams.delete(key);
+  for (const key of ['casino', 'category', 'provider', 'sports', 'promos', 'tasks', 'rewards', 'inbox', 'vip', 'faq', 'faqPage', 'policy', 'personal', 'invite', 'affiliate', 'afId', 'afTab']) url.searchParams.delete(key);
   const {category, provider, promoId, id} = next.pageParams;
-  if (isPersonalPage(next.page)) {
+  if (isAffiliatePage(next.page)) {
+    url.searchParams.set('affiliate',afPages[next.page]);
+    if (id) url.searchParams.set('afId',id);
+    if (next.pageParams.tab) url.searchParams.set('afTab',next.pageParams.tab);
+  }
+  else if (next.type === 'login' && next.params.destination === 'affiliate') url.searchParams.set('affiliate','overview');
+  else if (isInvitePage(next.page)) url.searchParams.set('invite', invitePages[next.page]);
+  else if (next.type === 'login' && isInvitePage(next.params.destination)) url.searchParams.set('invite', invitePages[next.params.destination]);
+  else if (isPersonalPage(next.page)) {
     url.searchParams.set('personal', personalPages[next.page]);
-    if (next.page === 'account' && url.searchParams.has('kyc')) {
-      const status = url.searchParams.get('kyc');
-      url.searchParams.delete('kyc');
-      url.searchParams.set('kyc', status);
-    }
   } else if (isPolicyPage(next.page)) url.searchParams.set('policy', policySlugs[next.page]);
   else if (next.page === 'inbox') url.searchParams.set('inbox', (category || 'All').toLowerCase());
   else if (next.page === 'vip') url.searchParams.set('vip', 'club');
@@ -499,6 +627,19 @@ function openPersonalStep(step) {
 function back(entries = 1) {
   if (traversing) return;
   const {promoId, id} = route.pageParams;
+  if (isAffiliatePage(route.page) && route.page !== 'affiliate' && !route.type && !route.fromApp) {
+    const fallback = {'af-member':'af-members','af-review':'af-agents','af-agent':'af-agents','af-statement':'af-commission'};
+    const parent = pageRoute(fallback[route.page] || 'affiliate', null);
+    history.replaceState(parent, '', routeURL(parent));
+    display(parent);
+    return;
+  }
+  if (isInvitePage(route.page) && route.page !== inviteLanding() && !route.type && !route.fromApp) {
+    const parent = pageRoute(route.page === 'invite-calendar' ? 'invite-history' : inviteLanding(), null);
+    history.replaceState(parent, '', routeURL(parent));
+    display(parent);
+    return;
+  }
   if (route.page === 'faq' && route.pageParams.guideId && !route.type && !route.fromApp) {
     const list = pageRoute('faq', null, resolveFaq('all'));
     history.replaceState(list, '', routeURL(list));
@@ -506,9 +647,11 @@ function back(entries = 1) {
     return;
   }
   if ((route.page === 'faq' || isAccountPage(route.page) || isPolicyPage(route.page)) && !route.type && !route.fromApp) {
+    const fromWagering = route.page === 'wagering' && state.loggedIn;
     const home = pageRoute('home', null);
     history.replaceState(home, '', routeURL(home));
     display(home);
+    if (fromWagering) open('wallet', {kind:'Withdrawal'});
     return;
   }
   if (promoId && !route.type && !route.fromApp) {
@@ -538,9 +681,29 @@ function afterOverlayClose(action) {
   pendingNavigation = action;
   close();
 }
+function afGo(page,params = {}) {
+  if (traversing) return;
+  if (route.type) return afterOverlayClose(() => afGo(page,params));
+  if (!state.loggedIn) return open('login',{destination:'affiliate'});
+  if (page === 'affiliate' && route.page === page) return;
+  save();
+  commit(pageRoute(page,null,params));
+}
+function afSecurity(step) {
+  if (route.type) return afterOverlayClose(() => afSecurity(step));
+  save();
+  const next = pageRoute('account',null,{accountTab:'Security',fromAffiliate:true});
+  if (step === 'wallet' || ['basic','rejected'].includes(state.kyc.review)) next.personalStep = step;
+  commit(next);
+}
 function navigate(page, options = {}) {
   if (!(page in pageNames) || traversing) return;
   if (route.type) { afterOverlayClose(() => navigate(page, options)); return; }
+  if (isAffiliatePage(page)) return afGo(page);
+  if (isInvitePage(page)) {
+    if (!state.loggedIn) { open('login', {destination:page}); return; }
+    page = inviteDestination(page);
+  }
   save();
   const business = ['home','casino','sports','promos'].includes(page);
   const tab = Object.hasOwn(options, 'tab') ? options.tab : (isAccountPage(page) || isPolicyPage(page)) ? null : business ? (page === 'home' ? null : page) : route.tab;
@@ -560,7 +723,7 @@ function navigate(page, options = {}) {
     if (page === 'faq' && !route.pageParams.guideId) return;
     if (page === 'sports' || page === 'promos') return;
   }
-  const params = page === 'casino' ? {category:view.casino?.category || 'Slots'} : {};
+  const params = page === 'casino' ? {category:view.casino?.category || 'Slots'} : page === 'invite-calendar' ? route.pageParams : {};
   commit(pageRoute(page, tab, params), {view});
 }
 function browseSlots() { navigate('casino', {reset:true, casino:initialCasino()}); }
@@ -625,7 +788,10 @@ function scheduleRewards() {
   clearTimeout(rewardTimer);
   const now = rewardNow();
   syncRewards(state, now);
-  nextChangeAt = Math.min(state.rewardView.nextChangeAt ?? Infinity, syncInbox(state, now));
+  syncAffiliate(state,vipPreviewNow() == null ? now : undefined);
+  const localDay = new Date(now + 28800000);
+  const nextSettlement = Date.UTC(localDay.getUTCFullYear(),localDay.getUTCMonth() + (localDay.getUTCDate() === 1 && localDay.getUTCHours() < 12 ? 0 : 1),1,4);
+  nextChangeAt = Math.min(state.loggedIn ? nextSettlement : Infinity,state.rewardView.nextChangeAt ?? Infinity, syncInbox(state, now));
   if (state.loggedIn && Number.isFinite(nextChangeAt) && vipPreviewNow() == null) {
     rewardTimer = setTimeout(refresh, Math.max(1, nextChangeAt - rewardNow() + 1));
   }
@@ -642,7 +808,7 @@ function updateOverlay(patch, options = {}) {
 }
 function updatePageParams(patch, options = {}) {
   route = {...route, pageParams:{...route.pageParams, ...patch}};
-  history.replaceState(route, '', (isRewardPage(route.page) || route.page === 'faq' || route.page === 'inbox') ? routeURL(route) : location.href);
+  history.replaceState(route, '', (isAffiliatePage(route.page) || isRewardPage(route.page) || route.page === 'faq' || route.page === 'inbox') ? routeURL(route) : location.href);
   if (options.render !== false) refresh();
 }
 function updateLocal(patch) {
@@ -698,12 +864,19 @@ function toggleFavorite(id) {
   document.querySelector('#announce').textContent = had ? 'Removed from favorites' : 'Added to favorites';
 }
 
+function finishNavigation() {
+  if (!pendingNavigation || route.type) return;
+  const follow = pendingNavigation;
+  pendingNavigation = null;
+  follow();
+}
 window.addEventListener('popstate', event => {
   if (event.state?.visit !== visit) {
     traversing = false;
     const destination = entryRoute(new URLSearchParams(location.search));
     history.replaceState(destination, '', location.href);
     display(destination);
+    finishNavigation();
     return;
   }
   save();
@@ -715,34 +888,47 @@ window.addEventListener('popstate', event => {
     history.replaceState(next, '', routeURL(next));
   }
   display(next, {restoreAuthStep:next.authStep !== route.authStep});
-  if (pendingNavigation && !route.type) {
-    const follow = pendingNavigation;
-    pendingNavigation = null;
-    follow();
-  }
+  finishNavigation();
 });
-function setMenuXpHelp(button, expanded) {
+function openHelpButton() {
+  return overlay.querySelector('.menu-xp-help[aria-expanded="true"]');
+}
+function setOverlayHelp(button, expanded) {
   button.setAttribute('aria-expanded', String(expanded));
-  const hint = document.getElementById('menu-xp-rules');
+  const hint = document.getElementById(button.getAttribute('aria-controls'));
   hint.hidden = !expanded;
   if (!expanded) return;
   hint.classList.remove('opens-below');
-  const anchor = button.getBoundingClientRect();
-  hint.style.setProperty('--xp-help-offset', (anchor.left + anchor.width / 2 - hint.getBoundingClientRect().left) + 'px');
-  if (hint.getBoundingClientRect().top < button.closest('.side-content').getBoundingClientRect().top)
+  const anchor = button.querySelector('svg').getBoundingClientRect();
+  const bounds = hint.getBoundingClientRect();
+  hint.style.setProperty('--help-offset', (anchor.left + anchor.width / 2 - bounds.left) + 'px');
+  if (bounds.top < button.closest('.side-content').getBoundingClientRect().top)
     hint.classList.add('opens-below');
 }
 
-document.addEventListener('click', event => {
+appEvents.addEventListener('click', event => {
   const el = event.target.closest('[data-action]');
-  const xpHelp = overlay.querySelector('.menu-xp-help[aria-expanded="true"]');
-  if (xpHelp && el !== xpHelp && !event.target.closest('#menu-xp-rules')) setMenuXpHelp(xpHelp, false);
+  const help = openHelpButton();
+  if (help && el !== help && !event.target.closest('.overlay-hint')) setOverlayHelp(help, false);
   if (!el || el.disabled || (route.type && !overlay.contains(el))) return;
   if (el.matches('a[href]') && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
   event.preventDefault();
   if (el.matches('button,a,select')) activeControl = el;
   const {action, value = ''} = el.dataset;
   switch (action) {
+    case 'invite-scenario':
+    case 'invite-upgrade':
+    case 'invite-restore':
+      if (route.type !== 'preview') break;
+      if (action === 'invite-scenario' && inviteScenarios.some(s => s.id === value)) selectScenario(value);
+      else if (action === 'invite-upgrade') approveInviteAffiliate(state);
+      else if (action === 'invite-restore') restoreInviteMember(state);
+      scheduleRewards();
+      afterOverlayClose(() => {
+        if (route.page !== inviteLanding()) navigate(inviteLanding());
+        else { refresh(); main.scrollTop = 0; nav.reset(false); }
+      });
+      break;
     case 'vip-sample-view':
       if (route.type === 'vip-samples') afterOverlayClose(() => {
         if (route.page !== 'vip') navigate('vip');
@@ -821,7 +1007,7 @@ document.addEventListener('click', event => {
       syncRewards(state);
       const pending = state.rewardView.records.find(item => item.id === value && item.status === 'pending');
       if (!pending) { refresh(); break; }
-      if (!confirming && pending.sourceType === 'VIP' && pending.multiplier > 0) {
+      if (!confirming && ['VIP','Referral'].includes(pending.sourceType) && pending.multiplier > 0) {
         open('reward-confirm', {id:value});
         break;
       }
@@ -831,7 +1017,8 @@ document.addEventListener('click', event => {
         retainedClaims.set(value, pending);
       }
       refresh();
-      if (confirming) back();
+      if (pending.sourceType === 'Referral' && (confirming || route.type === 'invite-detail')) close();
+      else if (confirming) back();
       showToast(`${pending.sourceName} claimed. ₱${pending.amount.toLocaleString('en-PH')} added to your wallet.`);
       break;
     }
@@ -839,7 +1026,7 @@ document.addEventListener('click', event => {
     case 'promo-games': openPromoPage('promo-games', value); break;
     case 'promo-featured': openPromoPage('game', value); break;
     case 'promo-claim':
-      claimFreeSpins();
+      claimFreeSpins(new Date(), state);
       refresh();
       setFocus(main.querySelector('[data-action="promo-games"]'));
       break;
@@ -872,7 +1059,7 @@ document.addEventListener('click', event => {
     case 'back': back(); break;
     case 'close': close(route.type === 'support' ? route.supportOriginDepth : 0); break;
     case 'menu-xp-help':
-      setMenuXpHelp(el, el.getAttribute('aria-expanded') !== 'true');
+      setOverlayHelp(el, el.getAttribute('aria-expanded') !== 'true');
       break;
     case 'menu-toggle': {
       const expanded = !ctx.params[value];
@@ -889,12 +1076,10 @@ document.addEventListener('click', event => {
       display(support);
       break;
     }
-    case 'menu-placeholder': {
-      showToast('Coming soon', {type: 'warning'});
-      break;
-    }
     case 'menu-category': navigate('casino', {reset:true, casino:initialCasino(value)}); break;
     default:
+      if (/^af[pf]?-/.test(action)) { affiliateAction(action,value,ctx,el); break; }
+      if (action.startsWith('invite-')) { inviteAction(action, value, ctx, el); break; }
       if (route.type === 'vip-samples' && vipSampleAction(action, value, ctx)) break;
       if (route.type === 'support' && supportAction(action, value, ctx)) break;
       if (casinoAction(action,value,ctx,el) || gameDetailAction(action,value,ctx,el) || activityAction(action,value,ctx,el) || pageAction(action,value,ctx,el)) break;
@@ -907,7 +1092,7 @@ overlay.addEventListener('submit', event => {
     sendSupportMessage(event.target, ctx);
   }
 });
-for (const event of ['input','change']) document.addEventListener(event, e => {
+for (const event of ['input','change']) appEvents.addEventListener(event, e => {
   activeControl = e.target;
   if (e.target.id === 'vip-sample-account') {
     if (event === 'change' && route.type === 'vip-samples' && vipScenarios.some(item => item.id === e.target.value)) selectScenario(e.target.value);
@@ -923,8 +1108,8 @@ for (const event of ['input','change']) document.addEventListener(event, e => {
   }
   accountInput(e.target, ctx);
 });
-document.addEventListener('pointerdown',()=>{keyboardMode=false;activeControl=null;},true);
-document.addEventListener('focusin',e=>{
+appEvents.addEventListener('pointerdown',()=>{keyboardMode=false;activeControl=null;},true);
+appEvents.addEventListener('focusin',e=>{
   if(e.target.matches('button,a,input,select,textarea'))activeControl=e.target;
   if(keyboardMode&&dockEl.contains(e.target))nav.reset(false);
   if(keyboardMode&&!route.type&&main.contains(e.target)&&e.target!==main){
@@ -940,19 +1125,19 @@ document.addEventListener('focusin',e=>{
     });
   }
 });
-document.addEventListener('keydown',e=>{
+appEvents.addEventListener('keydown',e=>{
   if(e.key==='Tab')keyboardMode=true;
   if(e.key==='Enter' && e.target.id==='game-query'){e.preventDefault();e.target.blur();return;}
   if(e.key==='Escape' && !route.type && route.page==='game-session' && route.pageParams.fullscreen && !document.fullscreenElement){e.preventDefault();back();return;}
   if(e.key==='Escape'&&route.type){
     e.preventDefault();
     if (authController) { authController.back(); return; }
-    const xpHelp = overlay.querySelector('.menu-xp-help[aria-expanded="true"]');
-    if (xpHelp) { setMenuXpHelp(xpHelp, false); setFocus(xpHelp); }
+    const help = openHelpButton();
+    if (help) { setOverlayHelp(help, false); setFocus(help); }
     else back();
     return;
   }
-  if(e.key!=='Tab'||!route.type)return;
+  if(e.key!=='Tab'||!route.type||reviewing)return;
   const targets=[...overlay.querySelectorAll('a[href],button:not(:disabled),input,select,textarea,summary,[tabindex="0"]')].filter(el=>el.getClientRects().length);
   if(!targets.length)return;
   const first=targets[0],last=targets.at(-1),active=document.activeElement;
@@ -970,6 +1155,22 @@ window.visualViewport?.addEventListener('scroll',syncViewport);
 syncViewport();
 history.scrollRestoration = 'manual';
 function entryRoute(params) {
+  if (params.has('affiliate') && state.loggedIn) {
+    const page = Object.keys(afPages).find(key => afPages[key] === params.get('affiliate')) || 'affiliate';
+    const prior = history.state?.page === page && history.state.afOwner === state.af.me.id ? history.state : null;
+    const next = pageRoute(page,null,prior?.pageParams || {id:params.get('afId'),tab:params.get('afTab') || undefined});
+    next.listView = prior?.listView;
+    next.fromApp = prior?.fromApp;
+    return next;
+  }
+  if (params.has('invite') && state.loggedIn) {
+    const page = inviteDestination(Object.keys(invitePages).find(key => invitePages[key] === params.get('invite')));
+    const prior = history.state?.page === page ? history.state : null;
+    const next = pageRoute(page, null, prior?.pageParams);
+    next.fromApp = prior?.fromApp;
+    next.listView = prior?.listView;
+    return next;
+  }
   if (params.has('inbox') && state.loggedIn) {
     const category = inboxCategory(params.get('inbox'));
     const next = pageRoute('inbox', null, {category});
@@ -982,7 +1183,6 @@ function entryRoute(params) {
     return next;
   }
   const personal = Object.keys(personalPages).find(page => personalPages[page] === params.get('personal'));
-  if (personal === 'account' && params.has('kyc')) return pageRoute(personal, null, {accountTab:'Security'});
   if (personal) return pageRoute(personal, null);
   if (params.has('vip')) {
     const prior = history.state;
@@ -1045,10 +1245,13 @@ function entryRoute(params) {
   const primary = categories.find(name => slug(name) === params.get('casino'));
   return primary ? pageRoute('casino', 'casino', {category:primary}) : pageRoute('home', null);
 }
-if (!guestKycPreview) rememberScenario(state.identity);
+if (!wageringPreview) rememberScenario(state.identity);
 scheduleRewards();
 window.addEventListener('storage', event => {
-  if (!event.key || event.key === inboxKey(state) || event.key.startsWith(rewardAccountPrefix(state))
+  if (!event.key || event.key === affiliateKey || event.key === inboxKey(state) || event.key.startsWith(rewardAccountPrefix(state))
+    || event.key.startsWith('sbet:invite:member:')
+    || (event.key.includes(':event:') && state.loggedIn && inviteMembers(inviteCode(state))
+      .some(member => event.key.startsWith(rewardAccountPrefix({ledgerAccount:member.memberId}))))
     || event.key === vipClockPrefix + state.scenario) refresh();
 });
 function resumeRewards() {
@@ -1067,13 +1270,20 @@ subscribeCasinoWins(bet => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) jackpots.clear(); });
 window.addEventListener('pagehide', () => {
   jackpots.clear();
-  if (!route.type && (isPolicyPage(route.page) || route.page === 'inbox')) save();
+  if (!route.type && (isPolicyPage(route.page) || isAffiliatePage(route.page) || isInvitePage(route.page) || route.page === 'inbox')) save();
 });
 display(initial);
 startCasinoFeed();
-if (loginRequested && !state.loggedIn) open('login');
+if (previewParams.has('affiliate') && !state.loggedIn) open('login',{destination:'affiliate'});
+else if (previewParams.has('invite') && !state.loggedIn) {
+  const destination = Object.keys(invitePages).find(page => invitePages[page] === previewParams.get('invite')) || 'invite';
+  history.replaceState(initial, '', routeURL(initial));
+  open('login', {destination});
+}
+else if (loginRequested && !state.loggedIn) open('login');
 else if (previewParams.has('support')) open('support');
 else if (previewParams.has('preview') && previewParams.get('preview') !== 'link') open('preview');
+else if (wageringPreview && initial.page === 'home') open('wallet', {kind:'Withdrawal'});
 
 if (startupWait) {
   const screen = document.getElementById('brand-loading');

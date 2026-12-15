@@ -1,20 +1,24 @@
 import {setStepTitle} from './back-button.js';
-import {escapeText as esc} from './html.js';
+import {escapeText as esc, formatPesoAmount as peso} from './html.js';
 import {rewardNow} from './reward-ledger.js';
 import {showToast} from './toast.js';
+import {bonusOrderId, transferOrderId} from './transaction-ids.js';
 import {calendarBounds, dateRangeLabel, dayMs, manilaOffset, mountTransactionCalendar} from './transaction-calendar.js';
 
+export {bonusOrderId};
 const tabs = ['Deposits', 'Withdrawals', 'Bonuses', 'Other'];
 const statuses = {
   Deposits:['Completed','Processing','Cancelled'],
   Withdrawals:['Under Review','Processing','Completed','Cancelled','Failed','Rejected','Refunded'],
 };
-const types = {Bonuses:['Promotion','VIP','Task'], Other:['Manual Adjustment']};
+const types = {
+  Bonuses:['Promotion','VIP','Task','Referral Bonus','Referral Commission'],
+  Other:['Manual Adjustment','Commission Received','Commission Paid'],
+};
 const sampleNow = Date.now();
 const presets = [
   ['1','Past 24 Hours'], ['7','Past 7 Days'], ['30','Past 30 Days'], ['60','Past 60 Days'],
 ];
-const currency = new Intl.NumberFormat('en-PH', {style:'currency', currency:'PHP', minimumFractionDigits:2});
 const timestamp = new Intl.DateTimeFormat('en-PH', {
   dateStyle:'medium', timeStyle:'short', timeZone:'Asia/Manila',
 });
@@ -56,34 +60,58 @@ const examples = [
 ];
 
 export function transactions(state, seedAt = state.inboxSeedAt ?? sampleNow) {
-  const samples = examples.map(([tab, label, daysAgo, amount, detail, notify], index) => ({
-    id:`SB-F${(index + 1).toString(16).toUpperCase().padStart(7,'0')}`,
-    tab, label, amount, at:seedAt - daysAgo * dayMs, notify:notify && state.scenario !== 'new-player',
-    ...(statuses[tab] ? {status:detail} : {multiplier:detail}),
-  }));
+  const tasks = state.wagering ? [...state.wagering.active, ...state.wagering.history] : [];
+  const creditedAt = new Map(tasks.map(task => [task.orderId, task.createdAt]));
+  // New players have no example transactions unless a configured task references one.
+  const samples = [];
+  for (const [index, [tab, label, daysAgo, amount, detail, notify]] of examples.entries()) {
+    const id = `SB-F${(index + 1).toString(16).toUpperCase().padStart(7,'0')}`;
+    if ((state.scenario === 'new-player' || state.demoProfile?.sampleHistory === false) && !creditedAt.has(id)) continue;
+    samples.push({id, tab, label, amount, at:creditedAt.get(id) ?? seedAt - daysAgo * dayMs,
+      notify:notify && state.scenario !== 'new-player',
+      ...(statuses[tab] ? {status:detail} : {multiplier:detail})});
+  }
   const transfers = state.records.map(record => ({
-    ...record, id:record.id.replace(/^SB-(\w{4})$/, 'SB-0000$1'), label:record.channel || legacyChannels[record.id] || 'Unspecified',
+    ...record, id:transferOrderId(record.id), label:record.channel || legacyChannels[record.id] || 'Unspecified',
     tab:record.kind === 'Withdrawal' ? 'Withdrawals' : 'Deposits',
     notify:record.status === 'Completed' || (record.kind === 'Withdrawal' && ['Failed','Rejected','Refunded'].includes(record.status)),
   }));
   const bonuses = (state.rewardView?.records || [])
-    .filter(record => record.status === 'claimed' && types.Bonuses.includes(record.sourceType))
-    .map(record => ({id:bonusOrderId(record.id), amount:record.amount, tab:'Bonuses', label:record.sourceType,
+    .filter(record => record.status === 'claimed' && (record.sourceType === 'Referral' || types.Bonuses.includes(record.sourceType)))
+    .map(record => ({id:bonusOrderId(record.id), amount:record.amount, tab:'Bonuses',
+      label:record.sourceType === 'Referral' ? record.sourceName : record.sourceType,
+      referralId:record.sourceType === 'Referral' ? record.id : null,
       at:record.claimedAt, multiplier:record.multiplier}));
-  return [...transfers, ...bonuses, ...samples].sort((a,b) => b.at - a.at);
+  const commissions = state.af?.me ? state.af.db.postings
+    .filter(entry => entry.owner === state.af.me.id)
+    .map(entry => ({
+      ...entry, tab:'Other', label:entry.amount > 0 ? 'Commission Received' : 'Commission Paid',
+      canViewStatement:state.af.me.status === 'Approved',
+    })) : [];
+  // Surface seeded orders from the same task book as the withdrawal screen.
+  for (const task of tasks) {
+    if (!task.orderId.startsWith('SB-D000000')) continue;
+    samples.push({id:task.orderId, amount:task.amount, at:task.createdAt, ...(task.type === 'Deposit'
+      ? {tab:'Deposits', label:'GCash', status:'Completed'}
+      : {tab:'Bonuses', label:'Promotion', multiplier:task.multiplier})});
+  }
+  return [...commissions, ...transfers, ...bonuses, ...samples].sort((a,b) => b.at - a.at);
 }
 
 export function transactionParams(orderId) {
   return {transactions:{orderId}};
 }
 
-export function bonusOrderId(key) {
-  let hash = 2166136261;
-  for (const char of key) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
-  return 'SB-E' + (hash & 0xfffffff).toString(16).toUpperCase().padStart(7, '0');
+export async function copyOrderId(id) {
+  try {
+    await navigator.clipboard.writeText(id);
+    showToast('Copied');
+  } catch {
+    showToast('Couldn’t copy. Try again.', {type:'error'});
+  }
 }
 
-function field(label, name, options, value, icon) {
+export function transactionFilter(label, name, options, value, icon) {
   const activeOption = value === 'range' ? 'custom' : value;
   const selected = value === 'range' ? 'Custom' : options.find(([key]) => key === value)?.[1] || label;
   return `<details class="tx-filter" data-filter="${name}">
@@ -99,12 +127,22 @@ function transactionCard(record, icon, selected) {
   const direction = withdrawal || record.amount < 0 ? 'debit' : 'credit';
   return `<li class="tx-record"${selected ? ' aria-current="true"' : ''}>
     <div class="tx-record-head"><strong>${esc(record.label)}</strong>
-      <strong data-direction="${direction}">${signed}${currency.format(Math.abs(record.amount))}</strong></div>
+      <strong data-direction="${direction}">${signed}${peso(Math.abs(record.amount))}</strong></div>
     <div class="tx-record-meta"><time datetime="${new Date(record.at).toISOString()}">${timestamp.format(record.at)}</time>
       ${record.status ? `<span class="tx-badge" data-tone="${statusTones[record.status] || ''}">${esc(record.status)}</span>` : ''}</div>
-    ${record.multiplier ? `<div class="tx-record-meta">Wagering requirement: ${record.multiplier}×</div>` : ''}
+    ${record.statementId ? `<dl class="tx-commission">
+      <div><dt>Balance before</dt><dd>${peso(record.before)}</dd></div>
+      <div><dt>Balance after</dt><dd>${peso(record.after)}</dd></div>
+      <div><dt>Agent ID</dt><dd>${esc(record.other ?? 'Platform')}</dd></div>
+      <div><dt>Statement ID</dt><dd>${esc(record.statementId)}</dd></div>
+    </dl>` : ''}
+    ${record.multiplier || record.referralId ? `<div class="tx-record-meta">Wagering requirement: ${record.multiplier}×</div>` : ''}
     <div class="tx-order"><code title="${esc(record.id)}">${esc(record.id)}</code>
-      <button class="icon-button" type="button" data-copy="${esc(record.id)}" aria-label="Copy Order ID ${esc(record.id)}">${icon('copy',17)}</button></div>
+      <button class="icon-button" type="button" data-copy="${esc(record.id)}" aria-label="Copy Order ID ${esc(record.id)}">${icon('copy',17)}</button>
+      ${record.canViewStatement ? `<button class="tx-reward-detail" type="button" data-action="aff-statement" data-value="${esc(record.statementId)}"
+        aria-label="View statement ${esc(record.statementId)}">Statement</button>` : ''}
+      ${record.referralId ? `<button class="tx-reward-detail" type="button" data-action="invite-detail" data-value="${esc(record.referralId)}"
+        aria-label="View ${esc(record.label)} details for ${esc(record.id)}">Details</button>` : ''}</div>
     </li>`;
 }
 
@@ -130,7 +168,7 @@ export function mountTransactions(root, ctx) {
     const linked = filters.orderId && records.find(item => item.id === filters.orderId);
     if (linked) {
       const {today} = calendarBounds(linked.at);
-      filters = {...filters, tab:linked.tab, time:'range', range:[today, today]};
+      filters = {...filters, tab:linked.tab, label:'All', status:'All', time:'range', range:[today, today]};
     }
     const {tab, label, status, time, range} = filters;
     const current = rewardNow();
@@ -150,9 +188,9 @@ export function mountTransactions(root, ctx) {
       <div class="tx-tabs" role="group" aria-label="Transaction categories">${tabs.map(name =>
         `<button type="button" data-tx-tab="${name}" aria-pressed="${tab === name}">${name}</button>`).join('')}</div>
       <div class="tx-filters">
-        ${field(types[tab] ? 'Type' : 'Channel','label',options(labels, types[tab] ? 'Type' : 'Channel'),label,ctx.icon)}
-        ${statuses[tab] ? field('Status','status',options(statuses[tab], 'Status'),status,ctx.icon) : ''}
-        ${field('Time','time',timeOptions,time,ctx.icon)}
+        ${transactionFilter(types[tab] ? 'Type' : 'Channel','label',options(labels, types[tab] ? 'Type' : 'Channel'),label,ctx.icon)}
+        ${statuses[tab] ? transactionFilter('Status','status',options(statuses[tab], 'Status'),status,ctx.icon) : ''}
+        ${transactionFilter('Time','time',timeOptions,time,ctx.icon)}
       </div></div>
       <div class="tx-scroll tx-results" aria-label="${tab} transactions">
         ${matches.length ? `<ul>${matches.map(item => transactionCard(item,ctx.icon,item === linked)).join('')}</ul>`
@@ -183,7 +221,7 @@ export function mountTransactions(root, ctx) {
     }
   });
 
-  root.addEventListener('click', async event => {
+  root.addEventListener('click', event => {
     const option = event.target.closest('[data-option]');
     if (option) {
       const name = option.closest('[data-filter]').dataset.filter;
@@ -201,16 +239,14 @@ export function mountTransactions(root, ctx) {
       save({tab:tab.dataset.txTab, label:'All', status:'All'});
       drawList('[aria-pressed="true"]');
     }
-    if (copy) {
-      try {
-        await navigator.clipboard.writeText(copy.dataset.copy);
-        showToast('Copied');
-      } catch {
-        showToast('Couldn’t copy. Try again.', {type:'error'});
-      }
-    }
+    if (copy) copyOrderId(copy.dataset.copy);
   });
-  page.addEventListener('personalrefresh', () => { if (!calendar) drawList(); });
+  page.addEventListener('personalrefresh', () => {
+    if (calendar) return;
+    const detail = root.querySelector('.tx-reward-detail:focus')?.dataset.value;
+    drawList();
+    if (detail) root.querySelector(`.tx-reward-detail[data-value="${CSS.escape(detail)}"]`)?.focus({preventScroll:true});
+  });
   page.addEventListener('personalstep', event => {
     if (event.detail === 'calendar') {
       showCalendar();

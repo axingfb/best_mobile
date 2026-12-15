@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="styles/kyc.css">
   <link rel="stylesheet" href="styles/auth.css">
   <link rel="stylesheet" href="styles/transactions.css">
+  <link rel="stylesheet" href="styles/wagering.css">
   <link rel="stylesheet" href="styles/my-bets.css">
   <link rel="stylesheet" href="styles/support.css">
   <link rel="stylesheet" href="styles/casino-discovery.css">
@@ -36,8 +37,23 @@
   <link rel="stylesheet" href="styles/jackpot-banner.css">
   <link rel="stylesheet" href="styles/vip.css">
   <link rel="stylesheet" href="styles/inbox.css">
+  <link rel="stylesheet" href="styles/invite.css">
+  <link rel="stylesheet" href="styles/affiliate.css">
+  <link rel="stylesheet" href="styles/affiliate-people.css">
+  <link rel="stylesheet" href="styles/affiliate-finance.css">
+  <script>
+    if (new URLSearchParams(location.search).get('readmode') === '2') {
+      document.documentElement.dataset.readmode = '2';
+      const layout = document.createElement('link');
+      layout.rel = 'stylesheet';
+      layout.href = 'styles/reader-layout.css';
+      layout.setAttribute('blocking', 'render');
+      document.head.append(layout);
+    }
+  </script>
   <script type="module" src="src/loading.js"></script>
   <script type="module">
+    if (document.documentElement.dataset.readmode === '2') import('./src/reader.js');
     import('./src/app.js').catch(error => {
       console.error('S Bet could not start.', error);
       document.getElementById('brand-loading').hidden = true;

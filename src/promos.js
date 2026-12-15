@@ -12,27 +12,23 @@ const periodFormat = new Intl.DateTimeFormat('en-PH', {
 const dayFormat = new Intl.DateTimeFormat('sv-SE', {
   timeZone: promoTimeZone, year: 'numeric', month: '2-digit', day: '2-digit',
 });
-const claimKey = 'sbet:promos:christmas-free-spins:claimed-day';
-let sessionClaimDay = '';
+const claimKey = state => 'sbet:promos:christmas-free-spins:claimed-day:' + (state?.ledgerAccount || state?.scenario || 'guest');
+const sessionClaims = new Map();
 
-export function hasClaimedFreeSpins(now = new Date()) {
+export function hasClaimedFreeSpins(now = new Date(), state) {
+  const key = claimKey(state);
   const today = dayFormat.format(now);
-  try {
-    return localStorage.getItem(claimKey) === today || sessionClaimDay === today;
-  } catch {
-    return sessionClaimDay === today;
-  }
+  if (state?.demoProfile?.freeSpinsClaimed && dayFormat.format(state.inboxSeedAt) === today) return true;
+  try { return localStorage.getItem(key) === today || sessionClaims.get(key) === today; }
+  catch { return sessionClaims.get(key) === today; }
 }
 
-export function claimFreeSpins(now = new Date()) {
-  if (hasClaimedFreeSpins(now)) return false;
+export function claimFreeSpins(now = new Date(), state) {
+  if (hasClaimedFreeSpins(now, state)) return false;
+  const key = claimKey(state);
   const today = dayFormat.format(now);
-  try {
-    localStorage.setItem(claimKey, today);
-    sessionClaimDay = '';
-  } catch {
-    sessionClaimDay = today;
-  }
+  try { localStorage.setItem(key, today); }
+  catch { sessionClaims.set(key, today); }
   return true;
 }
 
@@ -42,7 +38,7 @@ export function mountFreeSpinClaim(main, ctx) {
   let timer;
   function sync() {
     clearTimeout(timer);
-    if (hasClaimedFreeSpins() !== claimedOnScreen) {
+    if (hasClaimedFreeSpins(new Date(), ctx.state) !== claimedOnScreen) {
       ctx.refresh();
       return;
     }
@@ -51,7 +47,7 @@ export function mountFreeSpinClaim(main, ctx) {
     timer = setTimeout(sync, midnight + 86400000 - now.getTime() + 1);
   }
   function onStorage(event) {
-    if (event.key === claimKey || event.key === null) sync();
+    if (event.key === claimKey(ctx.state) || event.key === null) sync();
   }
   window.addEventListener('storage', onStorage);
   document.addEventListener('visibilitychange', sync);
@@ -100,7 +96,7 @@ export function renderPromotion(ctx, id) {
   const promo = getPromotion(id);
   const start = new Date(promo.period.start + 'T00:00:00+08:00');
   const end = new Date(promo.period.end + 'T23:59:59+08:00');
-  const claimed = promo.action.name === 'promo-claim' && hasClaimedFreeSpins();
+  const claimed = promo.action.name === 'promo-claim' && hasClaimedFreeSpins(new Date(), ctx.state);
   return `<article class="wrap lobby-page promotion-detail" aria-labelledby="promotion-title">
     <header class="page-heading">${backButton(ctx.icon)}<h1 id="promotion-title">${esc(promo.title)}</h1></header>
     ${banner(promo, true)}

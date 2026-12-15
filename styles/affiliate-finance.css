@@ -1,0 +1,77 @@
+/* The figures in Reports, statement details and the payment preview use one column edge. */
+.aff-finance, .aff-data, .aff-payee, .aff-receipt { font-variant-numeric:tabular-nums; }
+.aff-finance .aff-section { font-size:18px; line-height:1.3; letter-spacing:-.025em; font-weight:680; }
+.aff-finance .aff-overview h2 { font-size:14px; color:var(--muted); font-weight:550; letter-spacing:normal; }
+.aff-overview .af-line { flex-wrap:wrap; }
+.aff-overview .af-muted { font-size:13px; }
+.aff-total { display:block; font-weight:730; font-size:clamp(26px,7.4vw,32px); letter-spacing:-.035em; line-height:1.2; overflow-wrap:anywhere; }
+.aff-overview .aff-total { margin-top:4px; }
+.aff-overview .af-grid { margin-top:16px; }
+.aff-overview .af-grid > * { display:flex; flex-direction:column; justify-content:space-between; min-width:0; }
+.aff-overview .aff-subtotal, .aff-personal { padding-top:10px; margin-top:12px; border-top:1px solid var(--line); }
+.aff-overview .aff-subtotal + .aff-subtotal { margin-top:0; padding-top:0; border:0; }
+.aff-overview > button { width:100%; margin-top:12px; }
+.aff-profit[data-sign="1"], .aff-receipt > svg { color:var(--success); }
+.aff-profit[data-sign="-1"] { color:var(--danger); }
+.aff-due { color:var(--pending); }
+.aff-empty { display:grid; justify-items:center; gap:8px; padding-block:32px; color:var(--muted); }
+.aff-note { color:var(--muted); font-size:13px; line-height:1.45; }
+.aff-finance .aff-scopes.af-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.aff-finance .aff-tabs.af-tabs { display:grid; grid-template-columns:minmax(0,.92fr) minmax(0,1.2fr); }
+.aff-finance .aff-tabs button, .aff-finance .aff-scopes button { min-height:44px; min-width:0; font-size:clamp(13px,3.6vw,14px); line-height:1.25; }
+.aff-finance .aff-tabs button { display:flex; align-items:center; justify-content:center; gap:5px; padding-inline:5px; }
+.aff-tabs .menu-count { flex:none; margin-left:0; }
+.aff-finance .aff-range, .aff-finance .aff-filter-button {
+  display:flex; justify-content:center; align-items:center; gap:8px; min-height:44px; padding:8px 12px;
+  border:1px solid var(--line); background:var(--input); border-radius:9px; font-size:14px;
+}
+.aff-range b { flex:none; font-weight:600; }
+.aff-range span { flex:1; text-align:right; font-weight:450; font-size:13px; color:var(--muted); text-wrap:balance; }
+.aff-range svg:first-child { color:var(--accent); }
+.aff-finance .aff-list-head { margin-block:0 -4px; }
+.aff-finance .aff-filter-button { font-weight:600; }
+.aff-finance .aff-selected { margin-block:-8px; font-size:14px; overflow-wrap:anywhere; }
+.aff-selected button { flex:none; }
+.aff-finance .aff-details, .aff-finance .aff-groups { padding-block:8px; }
+.aff-details > .aff-numbers { padding-block:4px 8px; }
+.aff-numbers .aff-subtotal { margin-top:4px; padding-top:6px; border-top:1px solid var(--line); font-weight:650; }
+.aff-details > .aff-fold, .aff-fold + .aff-fold { border-top:1px solid var(--line); }
+.aff-fold summary { display:flex; align-items:center; gap:10px; list-style:none; min-height:46px; cursor:pointer; font-size:14px; }
+.aff-fold summary::-webkit-details-marker { display:none; }
+.aff-fold summary > :first-child { flex:1; }
+.aff-fold summary > svg { flex:none; color:var(--muted); transition:transform var(--motion) var(--ease); }
+.aff-fold[open] summary > svg { transform:rotate(180deg); }
+.aff-fold[open] { padding-bottom:8px; }
+.aff-fold summary .aff-profit { font-size:15px; font-weight:660; text-align:right; overflow-wrap:anywhere; }
+.aff-groups .aff-fold summary { min-height:64px; padding-block:8px; }
+.aff-groups .aff-fold[open] summary { margin-bottom:8px; border-bottom:1px solid var(--line); }
+.aff-groups .aff-fold .aff-numbers + .aff-numbers { margin-top:8px; }
+.aff-finance .af-row, .aff-data .af-row { padding-block:5px; align-items:baseline; }
+.aff-finance .af-row dd, .aff-data .af-row dd { flex:none; max-width:58%; text-align:right; overflow-wrap:anywhere; }
+.aff-bills { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.aff-bills .aff-bill { padding:0; }
+.aff-bill .aff-bill-button {
+  display:flex; align-items:center; text-align:left; width:100%; gap:8px; padding:14px;
+  min-height:72px; font-size:15px; line-height:1.3; font-weight:normal; border-radius:var(--radius);
+}
+.aff-bill-button > svg { color:var(--muted); }
+.aff-bill .ac-primary { margin:0 14px 14px; width:calc(100% - 28px); }
+.aff-label { display:grid; gap:4px; min-width:0; flex:1; overflow-wrap:anywhere; }
+.aff-label strong { color:var(--text); font-weight:650; }
+.aff-label small { color:var(--muted); font-size:13px; }
+.aff-label.aff-right { flex:0 0 auto; max-width:54%; text-align:right; justify-items:end; }
+.aff-label.aff-right strong { font-size:16px; }
+.aff-custom label, .aff-filters label { display:grid; gap:4px; min-width:0; font-weight:560; font-size:14px; }
+.aff-custom input, .aff-filters select { min-width:0; max-width:100%; font-weight:400; }
+.aff-preset [role=alert], .aff-pin [role=alert] { color:var(--danger); font-size:14px; }
+.aff-payee { display:grid; gap:4px; text-align:center; overflow-wrap:anywhere; }
+.aff-payee > span { color:var(--muted); font-size:14px; }
+.aff-pin .settings-field input { letter-spacing:.12em; font-size:18px; }
+.aff-pin .af-text { align-self:center; }
+.aff-pin.aff-processing { display:grid; justify-items:center; align-content:center; min-height:180px; }
+.aff-receipt { text-align:center; overflow-wrap:anywhere; }
+.aff-receipt > svg { align-self:center; }
+@media (hover:hover) {
+  .aff-bill-button:hover, .aff-finance .aff-range:hover, .aff-finance .aff-filter-button:hover { background:var(--panel); }
+  .aff-fold summary:hover { color:var(--accent); }
+}

@@ -3,8 +3,9 @@ import {icon} from './frame.js';
 import {escapeText} from './html.js';
 import {showBrandLoading} from './loading.js';
 import {showToast} from './toast.js';
+import {isInviteCode} from './invite-identity.js';
 import {
-  normalizePhone, getChallenge, sendCode, verifyCode,
+  normalizePhone, getAccount, getChallenge, sendCode, verifyCode,
   loginWithPassword, passwordError, passwordHint, setAccountPassword, resetPassword,
 } from './auth-model.js';
 
@@ -44,15 +45,27 @@ function codeField() {
   </div>`);
 }
 
+function referralField(value, linked) {
+  if (linked) return `<div class="auth-linked-code" id="auth-invitation">
+    <span>Referral code</span><strong>${escapeText(value)}${icon('check', 17)}</strong>
+  </div>`;
+  return `<div id="auth-invitation">${field('referral', 'Referral code (optional)', `<div class="auth-control">
+    <input id="auth-referral" name="referral" type="text" autocomplete="off" autocapitalize="characters"
+      spellcheck="false" aria-describedby="auth-referral-feedback" value="${escapeText(value)}">
+  </div>`)}</div>`;
+}
+
 function tabs(active) {
   const tab = (id, label) => `<button type="button" role="tab" data-tab="${id}" id="auth-tab-${id}"
     aria-selected="${id === active}" aria-controls="auth-panel" tabindex="${id === active ? 0 : -1}">${label}</button>`;
   return `<div class="auth-tabs" role="tablist" aria-label="Login method">${tab('otp', 'SMS OTP')}${tab('password', 'Password')}</div>`;
 }
 
-export function mountAuth(root, {onClose, onAuthenticated, onComplete, onPasswordReset, onStep = () => {}}) {
+export function mountAuth(root, {onClose, onAuthenticated, onComplete, onPasswordReset, onStep = () => {}, referralCode, now = Date.now}) {
   const listeners = new AbortController();
   const phones = {login: '', reset: ''};
+  let referral = referralCode?.trim().toUpperCase() || '';
+  const linked = !!referral && isInviteCode(referral);
   let screen = 'login';
   let tab = 'otp';
   let proof = null;
@@ -90,6 +103,8 @@ export function mountAuth(root, {onClose, onAuthenticated, onComplete, onPasswor
     const code = form.elements.code;
     if (code) {
       const number = phone();
+      const invitation = find('#auth-invitation');
+      if (invitation) invitation.hidden = number ? !!getAccount(number) : !referralCode;
       const challenge = getChallenge(purpose(), number);
       const id = challenge?.id || '';
       // A draft is valid only for the delivery that was current when the digits were entered.
@@ -121,6 +136,7 @@ export function mountAuth(root, {onClose, onAuthenticated, onComplete, onPasswor
     if ((login && tab === 'otp') || screen === 'reset-phone') {
       content = phoneField(phones[purpose()], true) + codeField();
       if (resetting) content += '<p class="auth-note">If this number is linked to an account, we’ll send a verification code.</p>';
+      else content += referralField(referral, linked);
       primary = resetting ? 'Verify code' : 'Verify &amp; log in';
     } else if (login) {
       content = phoneField(phones.login) + passwordField('password', 'Password', {current: true,
@@ -208,7 +224,10 @@ export function mountAuth(root, {onClose, onAuthenticated, onComplete, onPasswor
       const result = await operation();
       if (started === revision) succeed(result);
     } catch (error) {
-      if (started === revision) setFeedback(fieldName, error.message);
+      if (started === revision) {
+        setFeedback(error.field || fieldName, error.message);
+        if (error.field) find('#auth-' + error.field)?.focus();
+      }
     } finally {
       if (started === revision) {
         busy = false;
@@ -245,7 +264,8 @@ export function mountAuth(root, {onClose, onAuthenticated, onComplete, onPasswor
       const flow = purpose();
       const code = form.elements.code.value;
       const id = form.elements.code.dataset.challengeId;
-      request(button, 'Verifying code', 'code', () => verifyCode(flow, number, code, id), result => {
+      const invite = flow === 'login' && !find('#auth-invitation').hidden ? referral : '';
+      request(button, 'Verifying code', 'code', () => verifyCode(flow, number, code, id, {referralCode:invite, registeredAt:now()}), result => {
         if (flow === 'reset') {
           proof = result.proof;
           resetStep('reset-password', 'push');
@@ -309,6 +329,7 @@ export function mountAuth(root, {onClose, onAuthenticated, onComplete, onPasswor
     if (target.name === 'code') {
       target.value = target.value.replace(/\D/g, '').slice(0, 6);
     }
+    if (target.name === 'referral') referral = target.value;
     setFeedback(target.name);
     updateControls();
   }, options);
